@@ -40,6 +40,10 @@ pub enum State {
         total: usize,
     },
     Downloaded,
+    /// Downloaded, but this many songs could not be: downloading it again tries them.
+    Incomplete {
+        missing: usize,
+    },
     /// Downloaded, but the playlist changed on YouTube Music since.
     Outdated(Changes),
 }
@@ -48,8 +52,14 @@ pub enum State {
 struct Job {
     /// The collection, which is in `collections` from the moment it is queued.
     id: String,
+    /// The position of the song downloading, which is also how many are done.
     next: usize,
     failed: usize,
+    /// The id of the song downloading.
+    in_flight: Option<String>,
+    /// The song downloading was taken out of the collection: the songs after it moved up, so
+    /// `next` already is the one to download after it.
+    in_flight_removed: bool,
 }
 
 impl Job {
@@ -58,6 +68,8 @@ impl Job {
             id,
             next: 0,
             failed: 0,
+            in_flight: None,
+            in_flight_removed: false,
         }
     }
 }
@@ -79,6 +91,8 @@ pub struct Offline {
     new: Option<Collection>,
     /// The song lists on YouTube Music of downloaded playlists that changed since.
     outdated: HashMap<String, Vec<crate::youtube::SearchTrack>>,
+    /// How many songs of each finished download have no file (they failed to download).
+    missing: HashMap<String, usize>,
 }
 
 impl Offline {
@@ -88,6 +102,14 @@ impl Offline {
         let collections: Vec<Collection> = read_json(&index_path()).unwrap_or_default();
         let mut pending: Vec<String> = read_json(&pending_path()).unwrap_or_default();
         pending.retain(|id| collections.iter().any(|collection| &collection.id == id));
+        let missing = collections
+            .iter()
+            .filter(|collection| !pending.contains(&collection.id))
+            .filter_map(|collection| {
+                let missing = songs_missing(collection);
+                (missing > 0).then(|| (collection.id.clone(), missing))
+            })
+            .collect();
         let mut pending = pending.into_iter();
         Self {
             job: pending.next().map(Job::new),
@@ -97,6 +119,7 @@ impl Offline {
             error: None,
             new: None,
             outdated: HashMap::new(),
+            missing,
         }
     }
 
@@ -144,6 +167,8 @@ impl Offline {
         }
         if let Some(changes) = self.changes_of(id) {
             State::Outdated(changes)
+        } else if let Some(&missing) = self.missing.get(id) {
+            State::Incomplete { missing }
         } else if self.get(id).is_some() {
             State::Downloaded
         } else {
@@ -165,6 +190,7 @@ impl Offline {
         }
         self.error = None;
         self.outdated.remove(&id);
+        self.missing.remove(&id);
         self.collections.retain(|kept| kept.id != id);
         self.new = Some(collection.clone());
         self.collections.insert(0, collection);
@@ -182,6 +208,17 @@ impl Offline {
         let Some(job) = &mut self.job else {
             return Task::none();
         };
+        let song = job.in_flight.take();
+        if std::mem::take(&mut job.in_flight_removed) {
+            // Its file came after the song left: it goes too, unless a download uses it.
+            if let (Ok(path), Some(song)) = (&result, song)
+                && !self.is_used(&song)
+                && !cfg!(test)
+            {
+                let _ = std::fs::remove_file(path);
+            }
+            return self.download_next();
+        }
         if result.is_err() {
             job.failed += 1;
         }
@@ -189,19 +226,27 @@ impl Offline {
         self.download_next()
     }
 
+    /// Whether a downloaded collection has song `song`.
+    fn is_used(&self, song: &str) -> bool {
+        self.collections
+            .iter()
+            .any(|collection| collection.tracks.iter().any(|track| track.id == song))
+    }
+
     fn download_next(&mut self) -> Task<Message> {
         loop {
             let Some(job) = &self.job else {
                 return Task::none();
             };
-            let track = self
+            let song = self
                 .get(&job.id)
-                .and_then(|collection| collection.tracks.get(job.next));
-            if let Some(track) = track {
-                return Task::perform(
-                    download::keep_offline(track.id.clone()),
-                    Message::OfflineTrackDone,
-                );
+                .and_then(|collection| collection.tracks.get(job.next))
+                .map(|track| track.id.clone());
+            if let Some(song) = song {
+                if let Some(job) = &mut self.job {
+                    job.in_flight = Some(song.clone());
+                }
+                return Task::perform(download::keep_offline(song), Message::OfflineTrackDone);
             }
             // Every song was tried: the next collection in line, if any.
             self.finish_job();
@@ -218,6 +263,7 @@ impl Offline {
                 .map_or(0, |collection| collection.tracks.len());
             self.error =
                 Some(t!("offline.some_failed", failed = job.failed, total = total).into_owned());
+            self.missing.insert(job.id.clone(), job.failed);
         }
         if !self.waiting.is_empty() {
             self.job = Some(Job::new(self.waiting.remove(0)));
@@ -259,16 +305,16 @@ impl Offline {
             return;
         };
         collection.tracks.remove(position);
-        // A download in progress goes on from the same song.
-        if let Some(job) = self.job.as_mut().filter(|job| job.id == id)
-            && position < job.next
-        {
-            job.next -= 1;
+        // A download in progress goes on from the same song, or from the one after the song
+        // that was downloading.
+        if let Some(job) = self.job.as_mut().filter(|job| job.id == id) {
+            if position < job.next {
+                job.next -= 1;
+            } else if position == job.next && job.in_flight.is_some() {
+                job.in_flight_removed = true;
+            }
         }
-        let still_used = self
-            .collections
-            .iter()
-            .any(|collection| collection.tracks.iter().any(|track| track.id == song));
+        let still_used = self.is_used(song);
         // Tests must never touch the user's downloads.
         if !still_used
             && !cfg!(test)
@@ -298,6 +344,7 @@ impl Offline {
             }
         }
         self.outdated.remove(id);
+        self.missing.remove(id);
         self.forget_files(&removed);
         self.save_all();
     }
@@ -395,6 +442,16 @@ fn save_pending(pending: &[String]) -> Result<(), String> {
 }
 
 /// The songs of `removed` that no remaining download needs.
+/// How many songs of `collection` have no file in the downloads folder.
+fn songs_missing(collection: &Collection) -> usize {
+    let dir = download::offline_dir();
+    collection
+        .tracks
+        .iter()
+        .filter(|track| download::find_cached(&dir, &track.id).is_none())
+        .count()
+}
+
 pub fn songs_to_delete(removed: &Collection, remaining: &[Collection]) -> Vec<String> {
     let kept: HashSet<&str> = remaining
         .iter()
@@ -471,6 +528,7 @@ mod tests {
             error: None,
             new: None,
             outdated: HashMap::new(),
+            missing: HashMap::new(),
         }
     }
 
@@ -485,6 +543,8 @@ mod tests {
             id: "busy".to_string(),
             next: 1,
             failed: 0,
+            in_flight: None,
+            in_flight_removed: false,
         });
         offline.waiting.push("later".to_string());
         offline.prepare("asked");
@@ -520,6 +580,8 @@ mod tests {
             id: "a".to_string(),
             next: 2,
             failed: 0,
+            in_flight: Some("z".to_string()),
+            in_flight_removed: false,
         });
         offline.remove_song("a", "x");
         let ids: Vec<&str> = offline
@@ -531,5 +593,39 @@ mod tests {
             .collect();
         assert_eq!(ids, ["y", "z"]);
         assert_eq!(offline.state("a"), State::Downloading { done: 1, total: 2 });
+    }
+
+    #[test]
+    fn taking_out_the_song_downloading_does_not_skip_the_one_after_it() {
+        let mut offline = offline_with(vec![collection("a", &["x", "y", "z"])]);
+        offline.job = Some(Job::new("a".to_string()));
+        let _ = offline.download_next();
+        let _ = offline.track_done(Ok(PathBuf::from("x.webm")));
+        assert_eq!(offline.state("a"), State::Downloading { done: 1, total: 3 });
+        // y is downloading when it is taken out.
+        offline.remove_song("a", "y");
+        let _ = offline.track_done(Ok(PathBuf::from("y.webm")));
+        let job = offline.job.as_ref().expect("still downloading");
+        assert_eq!(
+            job.in_flight.as_deref(),
+            Some("z"),
+            "z is next, not skipped"
+        );
+        assert_eq!(offline.state("a"), State::Downloading { done: 1, total: 2 });
+        let _ = offline.track_done(Ok(PathBuf::from("z.webm")));
+        assert_eq!(offline.state("a"), State::Downloaded);
+    }
+
+    #[test]
+    fn songs_that_failed_can_be_downloaded_again() {
+        let mut offline = offline_with(vec![collection("a", &["x", "y"])]);
+        offline.job = Some(Job::new("a".to_string()));
+        let _ = offline.download_next();
+        let _ = offline.track_done(Err("gone".to_string()));
+        let _ = offline.track_done(Ok(PathBuf::from("y.webm")));
+        assert_eq!(offline.state("a"), State::Incomplete { missing: 1 });
+        let again = offline.get("a").cloned().expect("a");
+        let _ = offline.start(again);
+        assert_eq!(offline.state("a"), State::Downloading { done: 0, total: 2 });
     }
 }

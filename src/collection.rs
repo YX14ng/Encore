@@ -227,6 +227,7 @@ pub(crate) fn download_button<'a>(
             t!("collection.downloading", done = done, total = total)
         }
         State::Downloaded => t!("collection.downloaded"),
+        State::Incomplete { missing } => t!("collection.download_missing", missing = missing),
         State::Outdated(changes) => t!(
             "collection.update",
             added = changes.added,
@@ -236,7 +237,7 @@ pub(crate) fn download_button<'a>(
     let message = match state {
         State::NotDownloaded => !collection.tracks.is_empty(),
         State::Preparing | State::Waiting | State::Downloading { .. } => false,
-        State::Downloaded | State::Outdated(_) => true,
+        State::Downloaded | State::Incomplete { .. } | State::Outdated(_) => true,
     }
     .then_some(move || match state {
         State::Downloaded => Message::RemoveDownload(collection.id.clone()),

@@ -41,7 +41,8 @@ impl Offline {
     /// playlist that is not downloading. Albums do not change, and an artist's top songs
     /// change all the time.
     pub fn wants_check(&self, id: &str, kind: TileKind) -> bool {
-        kind == TileKind::Playlist && self.state(id) == State::Downloaded
+        kind == TileKind::Playlist
+            && matches!(self.state(id), State::Downloaded | State::Incomplete { .. })
     }
 
     /// The whole song list of playlist `id`, as YouTube Music has it now: remembered if it
