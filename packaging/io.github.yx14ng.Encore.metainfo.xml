@@ -52,6 +52,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.1" date="2026-11-29">
+      <description>
+        <p>Restarting after an update and signing in again work once a package update replaced Encore. Settings, downloads and lists are written whole, so a crash cannot leave them half-written; changing the downloads folder moves only Encore's own files. A song is downloaded once even when asked for twice, late answers no longer replace newer screens, listening together refuses floods of connections and foreign covers, plain lyrics from a failed request are not kept, Last.fm keeps the other queued listens when it refuses one, and Encore uses less CPU while playing.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-11-24">
       <description>
         <p>Lyrics can show their translation into the language of the interface under each line, as YouTube Music translates them. It can be switched off among the plugins.</p>
