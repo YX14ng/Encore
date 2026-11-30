@@ -320,11 +320,13 @@ enum Message {
     SuggestionsLoaded(u64, Result<Vec<String>, String>),
     PickSuggestion(String),
     Search,
-    SearchFinished(Result<SearchPage, String>),
+    /// Search number `.0` answered.
+    SearchFinished(u64, Result<SearchPage, String>),
     SetFilter(Filter),
     ImageFetched(String, Result<Vec<u8>, String>),
     OpenTile(Tile),
-    CollectionLoaded(Result<youtube::Opened, String>),
+    /// The collection with id `.0` loaded.
+    CollectionLoaded(String, Result<youtube::Opened, String>),
     /// A fresh copy of a collection that was shown as it was left.
     CollectionRefreshed(Result<Collection, String>),
     /// The next page of the long playlist with this id, and what is left after it.

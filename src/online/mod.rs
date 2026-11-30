@@ -49,6 +49,10 @@ pub struct Online {
     recent: recent::Recent,
     /// Play the opened collection as soon as it loads (the top result's Play button).
     play_when_loaded: bool,
+    /// The collection asked for last; an answer about another one, opened before it, is late.
+    opening: Option<String>,
+    /// Counts searches, so the answer to one typed before the last is dropped.
+    searches: u64,
     /// The images downloaded, ready to draw. Their files stay in the disk cache, where
     /// `image_bytes` reads them for the few uses that need the bytes.
     images: HashMap<String, image::Handle>,
@@ -109,6 +113,8 @@ impl Online {
             collection_status: Status::Idle,
             recent: recent::Recent::default(),
             play_when_loaded: false,
+            opening: None,
+            searches: 0,
             images: HashMap::new(),
             requested_images: HashSet::new(),
             large_cover: None,
@@ -197,11 +203,22 @@ impl Online {
         self.status = Status::Loading;
         self.filter = Filter::All;
         self.page = SearchPage::default();
-        Task::perform(youtube::search_all(client, query), Message::SearchFinished)
+        self.searches += 1;
+        let search = self.searches;
+        Task::perform(youtube::search_all(client, query), move |result| {
+            Message::SearchFinished(search, result)
+        })
     }
 
-    /// Shows the results and starts downloading their images.
-    pub fn search_finished(&mut self, result: Result<SearchPage, String>) -> Task<Message> {
+    /// Shows the results of search number `search` and starts downloading their images.
+    pub fn search_finished(
+        &mut self,
+        search: u64,
+        result: Result<SearchPage, String>,
+    ) -> Task<Message> {
+        if search != self.searches {
+            return Task::none();
+        }
         match result {
             Ok(page) => {
                 self.status = Status::Done;
@@ -304,6 +321,7 @@ impl Online {
         };
         self.leave_collection();
         self.play_when_loaded = false;
+        self.opening = None;
         // Opened lately: shown as it was left at once, then replaced by a fresh copy.
         if let Some(kept) = self.recent.get(&tile.id).cloned() {
             return Task::batch([
@@ -316,8 +334,12 @@ impl Online {
             ]);
         }
         self.collection_status = Status::Loading;
+        let id = tile.id.clone();
+        self.opening = Some(id.clone());
         Task::batch([
-            Task::perform(youtube::open(client, tile), Message::CollectionLoaded),
+            Task::perform(youtube::open(client, tile), move |opened| {
+                Message::CollectionLoaded(id.clone(), opened)
+            }),
             to_top(),
         ])
     }
@@ -344,6 +366,16 @@ impl Online {
         }
     }
 
+    /// Whether the answer about collection `id` is the one awaited: it was the last opened.
+    /// Taking it means a second answer about it is not.
+    pub fn take_opening(&mut self, id: &str) -> bool {
+        let awaited = self.opening.as_deref() == Some(id);
+        if awaited {
+            self.opening = None;
+        }
+        awaited
+    }
+
     /// A fresh copy of a collection that was shown from `recent`: it replaces the shown one if
     /// that is still open.
     pub fn collection_refreshed(&mut self, fresh: Collection) -> Task<Message> {
@@ -362,6 +394,7 @@ impl Online {
     pub fn show_collection(&mut self, collection: Collection) -> Task<Message> {
         self.leave_collection();
         self.play_when_loaded = false;
+        self.opening = None;
         Task::batch([self.collection_loaded(Ok(collection)), to_top()])
     }
 

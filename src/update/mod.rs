@@ -179,7 +179,9 @@ impl App {
                 self.go_to(Screen::Search);
                 return self.online.search();
             }
-            Message::SearchFinished(result) => return self.online.search_finished(result),
+            Message::SearchFinished(search, result) => {
+                return self.online.search_finished(search, result);
+            }
             Message::SetFilter(filter) => {
                 self.go_to(Screen::Search);
                 self.online.set_filter(filter);
@@ -199,7 +201,9 @@ impl App {
                 let check = self.check_download(&tile);
                 return Task::batch([self.online.open(tile), check]);
             }
-            Message::CollectionLoaded(Ok(opened)) => {
+            // An answer about a collection left before it loaded.
+            Message::CollectionLoaded(id, _) if !self.online.take_opening(&id) => {}
+            Message::CollectionLoaded(_, Ok(opened)) => {
                 let shown = self.online.collection_loaded(Ok(opened.collection));
                 let more = opened
                     .more
@@ -212,7 +216,7 @@ impl App {
             }
             // The copy that is shown stays.
             Message::CollectionRefreshed(Err(_)) => {}
-            Message::CollectionLoaded(Err(error)) => {
+            Message::CollectionLoaded(_, Err(error)) => {
                 return self.online.collection_loaded(Err(error));
             }
             Message::MoreTracks(id, Ok((tracks, more))) => {
@@ -526,8 +530,15 @@ impl App {
                 return self.retranslate();
             }
             Message::SegmentsLoaded(id, Ok(segments)) => {
-                self.skip_segments = Some((id, segments));
-                self.skip_offtopic();
+                // A late answer about the song before must not replace this song's parts.
+                if self
+                    .online
+                    .playing_track()
+                    .is_some_and(|track| track.id == id)
+                {
+                    self.skip_segments = Some((id, segments));
+                    self.skip_offtopic();
+                }
             }
             // Without SponsorBlock's answer the song simply plays whole.
             Message::SegmentsLoaded(_, Err(_)) | Message::NotificationShown => {}

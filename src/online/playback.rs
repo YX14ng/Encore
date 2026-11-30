@@ -220,7 +220,10 @@ impl Online {
             }
             return Task::none();
         };
-        if !self.autoplay || !self.is_active() || self.following().is_some() {
+        // Songs like one that is not playing anymore belong to another queue.
+        let playing = self.queue.playing_track().map(|track| track.id.as_str());
+        let late = self.radio_for.as_deref() != Some(seed.as_str()) || playing != Some(&seed);
+        if late || !self.autoplay || !self.is_active() || self.following().is_some() {
             return Task::none();
         }
         self.queue.add_suggested(songs);
@@ -310,10 +313,15 @@ impl Online {
                 return;
             }
         };
-        let next = self
+        // The order may have changed while it downloaded (shuffle, a song added next); then
+        // it is not the next song anymore, and the one that is gets its own download.
+        let Some(next) = self
             .following()
-            .filter(|&next| self.queue.get(next).is_some_and(|track| track.id == id));
-        if let (Some(next), Some(mixer), None) = (next, &self.mixer, &self.loading)
+            .filter(|&next| self.queue.get(next).is_some_and(|track| track.id == id))
+        else {
+            return;
+        };
+        if let (Some(mixer), None) = (&self.mixer, &self.loading)
             && mixer.queue_next(&song).is_ok()
         {
             self.queued = Some(next);
@@ -633,6 +641,48 @@ mod tests {
             cover_url: None,
             entry: None,
         }
+    }
+
+    #[test]
+    fn only_the_last_answers_show() {
+        let mut online = Online::new(&AudioSettings::default());
+        online.searches = 2;
+        let old = crate::youtube::SearchPage {
+            songs: vec![track("a")],
+            ..Default::default()
+        };
+        let _ = online.search_finished(1, Ok(old));
+        assert!(online.page.songs.is_empty(), "an older search is dropped");
+        let _ = online.search_finished(2, Ok(Default::default()));
+        assert_eq!(online.status, crate::search::Status::Done);
+
+        online.opening = Some("B".to_string());
+        assert!(!online.take_opening("A"), "A was left for B");
+        assert!(online.take_opening("B"));
+        assert!(!online.take_opening("B"), "only once");
+    }
+
+    #[test]
+    fn a_late_download_is_not_kept_as_the_next_song() {
+        let mut online = Online::new(&AudioSettings::default());
+        online.queue.replace(
+            vec![track("a"), track("b"), track("c")],
+            0,
+            false,
+            &mut fastrand::Rng::with_seed(1),
+        );
+        online.queue.set_playing(0);
+        let song = |name: &str| crate::silence::SongFile {
+            path: std::path::PathBuf::from(name),
+            trim: Default::default(),
+        };
+        online.prefetched("c".to_string(), Ok(song("c.webm")));
+        assert!(online.next_file.is_none(), "c is not next");
+        online.prefetched("b".to_string(), Ok(song("b.webm")));
+        assert_eq!(
+            online.next_file.as_ref().map(|(id, _)| id.as_str()),
+            Some("b")
+        );
     }
 
     #[test]

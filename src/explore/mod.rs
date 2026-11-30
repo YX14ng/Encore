@@ -71,6 +71,8 @@ pub struct Explore {
     data: Option<ExploreData>,
     genre_status: Status,
     genre: Option<GenrePage>,
+    /// The genre asked for last; the answer about one opened before it is late.
+    genre_id: Option<String>,
 }
 
 impl Default for Explore {
@@ -80,6 +82,7 @@ impl Default for Explore {
             data: None,
             genre_status: Status::Idle,
             genre: None,
+            genre_id: None,
         }
     }
 }
@@ -89,7 +92,8 @@ impl Default for Explore {
 pub enum Event {
     Loaded(Result<ExploreData, String>),
     OpenGenre(Genre),
-    GenreLoaded(Result<GenrePage, String>),
+    /// The genre with id `.0` loaded.
+    GenreLoaded(String, Result<GenrePage, String>),
 }
 
 impl App {
@@ -128,11 +132,14 @@ impl App {
                     sections: Vec::new(),
                 });
                 self.explore.genre_status = Status::Loading;
-                return Task::perform(load_genre(client, genre.id), |result| {
-                    Message::Explore(Event::GenreLoaded(result))
+                self.explore.genre_id = Some(genre.id.clone());
+                let id = genre.id.clone();
+                return Task::perform(load_genre(client, genre.id), move |result| {
+                    Message::Explore(Event::GenreLoaded(id.clone(), result))
                 });
             }
-            Event::GenreLoaded(Ok(page)) => {
+            Event::GenreLoaded(id, _) if self.explore.genre_id.as_ref() != Some(&id) => {}
+            Event::GenreLoaded(_, Ok(page)) => {
                 let urls = page
                     .sections
                     .iter()
@@ -143,7 +150,7 @@ impl App {
                 self.explore.genre = Some(page);
                 return self.online.fetch_images(urls);
             }
-            Event::GenreLoaded(Err(error)) => self.explore.genre_status = Status::Failed(error),
+            Event::GenreLoaded(_, Err(error)) => self.explore.genre_status = Status::Failed(error),
         }
         Task::none()
     }
