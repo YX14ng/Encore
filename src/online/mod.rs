@@ -316,13 +316,9 @@ impl Online {
         playing
     }
 
-    /// The bytes of a downloaded image (the cover behind the greeting, a download's covers),
-    /// read from the disk cache.
-    pub fn image_bytes(&self, url: &str) -> Option<Vec<u8>> {
-        self.images
-            .contains_key(url)
-            .then(|| download::cached_image(url))
-            .flatten()
+    /// Whether image `url` was downloaded (and so is in the disk cache).
+    pub fn has_image(&self, url: &str) -> bool {
+        self.images.contains_key(url)
     }
 
     /// Opens an album, artist or playlist.

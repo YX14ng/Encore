@@ -324,6 +324,8 @@ enum Message {
     SearchFinished(u64, Result<SearchPage, String>),
     SetFilter(Filter),
     ImageFetched(String, Result<Vec<u8>, String>),
+    /// The background and accent color worked out from cover `url`.
+    CoverLooked(String, CoverLooks),
     OpenTile(Tile),
     /// The collection with id `.0` loaded.
     CollectionLoaded(String, Result<youtube::Opened, String>),
@@ -628,7 +630,10 @@ fn load_cover(track: &Track) -> (Option<image::Handle>, Option<iced::Color>) {
 }
 
 /// What a cover gives the interface: the blurred background and the accent color.
-fn cover_looks(bytes: Option<&[u8]>) -> (Option<image::Handle>, Option<iced::Color>) {
+/// The blurred background and the accent color of a cover.
+type CoverLooks = (Option<image::Handle>, Option<iced::Color>);
+
+fn cover_looks(bytes: Option<&[u8]>) -> CoverLooks {
     match bytes {
         Some(bytes) => (
             backdrop::blurred_backdrop(bytes),

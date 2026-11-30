@@ -1,8 +1,7 @@
 //! The window and the looks: the full screen (immersive) view, the mini player, the cover's
 //! colors and the theme.
 
-use iced::widget::image;
-use iced::{Color, Task, window};
+use iced::{Task, window};
 
 use crate::{App, Message, cover_looks, offline, theme};
 
@@ -44,39 +43,64 @@ impl App {
         let Some(collection) = self.offline.take_new() else {
             return task;
         };
-        let mut missing = Vec::new();
-        for url in offline::image_urls(&collection) {
-            match self.online.image_bytes(url) {
-                Some(bytes) => self.offline.save_image(url, &bytes),
-                None => missing.push(url.to_string()),
-            }
-        }
-        Task::batch([task, self.online.refetch_images(missing)])
+        let (cached, missing): (Vec<String>, Vec<String>) = offline::image_urls(&collection)
+            .map(str::to_string)
+            .partition(|url| self.online.has_image(url));
+        Task::batch([
+            task,
+            offline::save_cached_images(cached),
+            self.online.refetch_images(missing),
+        ])
     }
 
     /// Puts a freshly downloaded cover on the player and behind the home greeting. The large
     /// cover only goes on the player: the background and the accent come from the small one.
-    pub(crate) fn show_cover(&mut self, url: &str) {
+    pub(crate) fn show_cover(&mut self, url: &str) -> Task<Message> {
         let Some(usual) = self
             .online
             .playing_track()
             .and_then(|track| track.cover_url.clone())
         else {
-            return;
+            return Task::none();
         };
         self.now_playing.cover = self.online.playing_cover(&usual);
         if self.online.is_large_cover(url) {
-            return;
+            return Task::none();
         }
-        let looks = cover_looks(self.online.image_bytes(url).as_deref());
-        self.set_cover_looks(looks);
+        self.look_at_cover(url)
+    }
+
+    /// Works out the background and accent color of cover `url` away from the window's
+    /// thread (decoding and blurring a large cover takes longer than a frame); until then the
+    /// looks stay as they are. With the cover not downloaded yet, they go plain.
+    pub(crate) fn look_at_cover(&mut self, url: &str) -> Task<Message> {
+        if !self.online.has_image(url) {
+            self.set_cover_looks((None, None));
+            return Task::none();
+        }
+        let url = url.to_string();
+        let path = url.clone();
+        Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    cover_looks(crate::download::cached_image(&path).as_deref())
+                })
+                .await
+                .unwrap_or((None, None))
+            },
+            move |looks| Message::CoverLooked(url.clone(), looks),
+        )
+    }
+
+    /// Whether `url` is the cover of the song playing, whose looks the window takes.
+    pub(crate) fn shows_cover_of(&self, url: &str) -> bool {
+        self.online
+            .playing_track()
+            .is_some_and(|track| track.cover_url.as_deref() == Some(url))
     }
 
     /// Puts a cover's blurred background behind the home greeting and its color on the accent.
-    pub(super) fn set_cover_looks(
-        &mut self,
-        (backdrop, color): (Option<image::Handle>, Option<Color>),
-    ) {
+    pub(super) fn set_cover_looks(&mut self, (backdrop, color): crate::CoverLooks) {
         self.backdrop = backdrop;
         self.cover_color = color;
         self.apply_appearance();

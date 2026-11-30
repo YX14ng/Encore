@@ -188,13 +188,22 @@ impl App {
                 self.online.set_filter(filter);
             }
             Message::ImageFetched(url, bytes) => {
-                if self.online.image_fetched(url.clone(), bytes) {
-                    self.show_cover(&url);
-                }
-                if self.offline.wants_image(&url)
-                    && let Some(bytes) = self.online.image_bytes(&url)
-                {
-                    self.offline.save_image(&url, &bytes);
+                let keep = match &bytes {
+                    Ok(bytes) if self.offline.wants_image(&url) => {
+                        crate::offline::save_image(url.clone(), bytes.clone())
+                    }
+                    _ => Task::none(),
+                };
+                let looks = if self.online.image_fetched(url.clone(), bytes) {
+                    self.show_cover(&url)
+                } else {
+                    Task::none()
+                };
+                return Task::batch([keep, looks]);
+            }
+            Message::CoverLooked(url, looks) => {
+                if self.shows_cover_of(&url) {
+                    self.set_cover_looks(looks);
                 }
             }
             Message::OpenTile(tile) => {

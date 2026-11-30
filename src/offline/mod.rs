@@ -93,6 +93,9 @@ pub struct Offline {
     outdated: HashMap<String, Vec<crate::youtube::SearchTrack>>,
     /// How many songs of each finished download have no file (they failed to download).
     missing: HashMap<String, usize>,
+    /// Every cover the downloaded collections use, so each image that arrives is looked up at
+    /// once instead of through every song.
+    image_index: HashSet<String>,
 }
 
 impl Offline {
@@ -111,7 +114,7 @@ impl Offline {
             })
             .collect();
         let mut pending = pending.into_iter();
-        Self {
+        let mut offline = Self {
             job: pending.next().map(Job::new),
             waiting: pending.collect(),
             collections,
@@ -120,7 +123,20 @@ impl Offline {
             new: None,
             outdated: HashMap::new(),
             missing,
-        }
+            image_index: HashSet::new(),
+        };
+        offline.index_images();
+        offline
+    }
+
+    /// Lists again the covers the downloaded collections use, after they changed.
+    fn index_images(&mut self) {
+        self.image_index = self
+            .collections
+            .iter()
+            .flat_map(image_urls)
+            .map(str::to_string)
+            .collect();
     }
 
     /// Goes on with the downloads that were not finished when Encore closed.
@@ -281,6 +297,7 @@ impl Offline {
     }
 
     fn save_all(&mut self) {
+        self.index_images();
         // Tests must never touch the user's downloads.
         if cfg!(test) {
             return;
@@ -369,21 +386,40 @@ impl Offline {
 
     /// Whether `url` is a cover of a downloaded collection that is not saved yet.
     pub fn wants_image(&self, url: &str) -> bool {
-        let used = self
-            .collections
-            .iter()
-            .any(|collection| image_urls(collection).any(|image| image == url));
-        used && !images_dir().join(image_file_name(url)).exists()
-    }
-
-    /// Saves a cover next to the downloaded songs.
-    pub fn save_image(&self, url: &str, bytes: &[u8]) {
-        if std::fs::create_dir_all(images_dir()).is_ok() {
-            // A cover that fails to save only means a gray square offline.
-            let _ = crate::store::write_atomic(&images_dir().join(image_file_name(url)), bytes);
-        }
+        self.image_index.contains(url) && !images_dir().join(image_file_name(url)).exists()
     }
 }
+
+/// Keeps cover `url` for the downloads, away from the window's thread.
+pub fn save_image<M: Send + 'static>(url: String, bytes: Vec<u8>) -> Task<M> {
+    Task::future(tokio::task::spawn_blocking(move || {
+        if std::fs::create_dir_all(images_dir()).is_ok() {
+            // A cover that fails to save only means a gray square offline.
+            let _ = crate::store::write_atomic(&images_dir().join(image_file_name(&url)), &bytes);
+        }
+    }))
+    .discard()
+}
+
+/// Keeps covers `urls`, already in the image cache, for the downloads, away from the window's
+/// thread.
+pub fn save_cached_images<M: Send + 'static>(urls: Vec<String>) -> Task<M> {
+    Task::future(tokio::task::spawn_blocking(move || {
+        if std::fs::create_dir_all(images_dir()).is_err() {
+            return;
+        }
+        for url in urls {
+            if let Some(bytes) = download::cached_image(&url) {
+                // A cover that fails to save only means a gray square offline.
+                let _ =
+                    crate::store::write_atomic(&images_dir().join(image_file_name(&url)), &bytes);
+            }
+        }
+    }))
+    .discard()
+}
+
+impl Offline {}
 
 /// The covers a collection shows: its own image and each song's cover.
 pub fn image_urls(collection: &Collection) -> impl Iterator<Item = &str> {
@@ -520,7 +556,7 @@ mod tests {
     }
 
     pub(super) fn offline_with(collections: Vec<Collection>) -> Offline {
-        Offline {
+        let mut offline = Offline {
             collections,
             job: None,
             waiting: Vec::new(),
@@ -529,7 +565,21 @@ mod tests {
             new: None,
             outdated: HashMap::new(),
             missing: HashMap::new(),
-        }
+            image_index: HashSet::new(),
+        };
+        offline.index_images();
+        offline
+    }
+
+    #[test]
+    fn only_covers_of_downloads_are_wanted() {
+        let mut kept = collection("a", &["x"]);
+        kept.image_url = Some("https://lh3.googleusercontent.com/a".to_string());
+        let mut offline = offline_with(vec![kept]);
+        assert!(offline.wants_image("https://lh3.googleusercontent.com/a"));
+        assert!(!offline.wants_image("https://lh3.googleusercontent.com/other"));
+        offline.remove("a");
+        assert!(!offline.wants_image("https://lh3.googleusercontent.com/a"));
     }
 
     #[test]

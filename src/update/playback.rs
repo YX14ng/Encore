@@ -11,8 +11,8 @@ use crate::song::Song;
 use crate::youtube::SearchTrack;
 
 use crate::{
-    App, Message, clock, cover_looks, load_cover, load_lyrics, lyrics, lyrics_source,
-    notifications, sponsorblock,
+    App, Message, clock, load_cover, load_lyrics, lyrics, lyrics_source, notifications,
+    sponsorblock,
 };
 
 /// How many songs in a row may fail before Encore stops trying the next one.
@@ -124,14 +124,13 @@ impl App {
             .map_or_else(Task::none, |url| self.online.fetch_large_cover(url));
         self.now_playing = Song::from_search(&track, cover);
         self.audio_format = None;
-        let looks = cover_looks(
-            track
-                .cover_url
-                .as_deref()
-                .and_then(|url| self.online.image_bytes(url))
-                .as_deref(),
-        );
-        self.set_cover_looks(looks);
+        let looks = match track.cover_url.as_deref() {
+            Some(url) => self.look_at_cover(url),
+            None => {
+                self.set_cover_looks((None, None));
+                Task::none()
+            }
+        };
         let duration = track.duration;
         self.playback = Playback {
             elapsed: 0,
@@ -193,6 +192,7 @@ impl App {
             move |lyrics| Message::LyricsLoaded(id.clone(), lyrics),
         );
         Task::batch([
+            looks,
             lyrics,
             translation,
             now_playing,
