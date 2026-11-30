@@ -145,13 +145,9 @@ impl App {
     /// asked for).
     fn media(&self) -> Element<'_, Message> {
         if self.video.on
-            && let Some(frame) = self.video.frame()
+            && let Some(picture) = self.video.picture()
         {
-            return image(frame.clone())
-                .width(Fill)
-                .height(Fill)
-                .content_fit(ContentFit::Contain)
-                .into();
+            return picture;
         }
         let cover: Element<'_, Message> = match &self.now_playing.cover {
             Some(handle) => image(handle.clone())
@@ -204,7 +200,7 @@ impl App {
 
     /// The blurred cover, darkened, or black while a video plays.
     fn page_background(&self) -> Element<'_, Message> {
-        let video = self.video.on && self.video.frame().is_some();
+        let video = self.video.on && self.video.has_picture();
         let blurred: Element<'_, Message> = match (&self.looks.backdrop, video) {
             (Some(handle), false) => image(handle.clone())
                 .width(Fill)

@@ -1,5 +1,6 @@
 //! Turns a downloaded video into frames for the screen: ffmpeg decodes it from a given time,
-//! scaled to `WIDTH`×`HEIGHT` RGBA at `FPS`, and a thread reads the frames from its pipe. The
+//! scaled to `WIDTH`×`HEIGHT` at `FPS` as yuv420p planes (BT.709, TV range), and a thread
+//! reads the frames from its pipe. The GPU turns the planes into colors (see `screen`). The
 //! pipe holds a few frames, so a paused song simply leaves ffmpeg waiting.
 
 use std::io::Read;
@@ -9,9 +10,14 @@ use std::sync::mpsc::{Receiver, TryRecvError, sync_channel};
 
 use rust_i18n::t;
 
+use super::screen::Picture;
+
 pub const WIDTH: u32 = 960;
 pub const HEIGHT: u32 = 540;
 pub const FPS: f64 = 30.0;
+/// The bytes of a frame: the luma at full size, then the two color differences at half the
+/// width and half the height.
+pub const FRAME_BYTES: usize = (WIDTH * HEIGHT * 3 / 2) as usize;
 /// Frames read ahead of the one on screen.
 const AHEAD: usize = 6;
 /// How far ahead of the newest frame the song may get before decoding starts over there:
@@ -21,7 +27,7 @@ const CATCH_UP: f64 = 2.0;
 /// One picture and when it shows, in seconds into the video.
 pub struct Frame {
     pub time: f64,
-    pub pixels: Vec<u8>,
+    pub picture: Picture,
 }
 
 /// What the decoder has for a moment of the video.
@@ -52,7 +58,8 @@ impl Decoder {
     pub fn start(path: &Path, at: f64) -> Result<Self, String> {
         let at = at.max(0.0);
         let filter = format!(
-            "fps={FPS},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,\
+            "fps={FPS},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease:\
+             force_divisible_by=2:out_color_matrix=bt709:out_range=tv,\
              pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black"
         );
         let mut child = crate::platform::std_command("ffmpeg")
@@ -60,7 +67,7 @@ impl Decoder {
             .args(["-ss", &format!("{at:.3}"), "-i"])
             .arg(path)
             .args([
-                "-an", "-vf", &filter, "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1",
+                "-an", "-vf", &filter, "-pix_fmt", "yuv420p", "-f", "rawvideo", "pipe:1",
             ])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -73,14 +80,14 @@ impl Decoder {
             .ok_or_else(|| t!("video.ffmpeg_no_output").into_owned())?;
         let (sender, frames) = sync_channel(AHEAD);
         std::thread::spawn(move || {
-            let size = (WIDTH * HEIGHT * 4) as usize;
             for index in 0_u32.. {
-                let mut pixels = vec![0; size];
-                if stdout.read_exact(&mut pixels).is_err() {
+                let mut planes = vec![0; FRAME_BYTES];
+                if stdout.read_exact(&mut planes).is_err() {
                     return;
                 }
                 let time = at + f64::from(index) / FPS;
-                if sender.send(Frame { time, pixels }).is_err() {
+                let picture = Picture::new(planes);
+                if sender.send(Frame { time, picture }).is_err() {
                     return;
                 }
             }
@@ -135,13 +142,13 @@ impl Drop for Decoder {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use std::process::Command;
 
     /// Makes a 3 second test video with ffmpeg in a temporary folder.
-    fn test_video(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("encore-video-{}", std::process::id()));
+    pub(in crate::video) fn test_video(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("encore-video-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         let path = dir.join(name);
         let made = Command::new("ffmpeg")
@@ -154,7 +161,7 @@ mod tests {
         path
     }
 
-    fn wait_for(decoder: &mut Decoder, time: f64) -> Option<Frame> {
+    pub(in crate::video) fn wait_for(decoder: &mut Decoder, time: f64) -> Option<Frame> {
         for _ in 0..200 {
             if let Step::New(frame) = decoder.frame_at(time) {
                 return Some(frame);
@@ -172,9 +179,13 @@ mod tests {
         let mut decoder = Decoder::start(&path, 1.0).expect("start");
         let first = wait_for(&mut decoder, 1.0).expect("a first frame");
         assert!((first.time - 1.0).abs() < 1e-9);
-        assert_eq!(first.pixels.len(), (WIDTH * HEIGHT * 4) as usize);
-        // The padding above the 16:9 picture is black, and the picture is not.
-        assert!(first.pixels.iter().any(|byte| *byte > 0));
+        let planes = first.picture.planes();
+        assert_eq!(
+            planes.iter().map(|plane| plane.0.len()).sum::<usize>(),
+            FRAME_BYTES
+        );
+        // The picture is not black (luma 16).
+        assert!(planes[0].0.iter().any(|luma| *luma > 40));
 
         // Until ffmpeg gets there, the newest frame it has is shown; then the due one.
         let mut later = wait_for(&mut decoder, 1.5).expect("a later frame");

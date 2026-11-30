@@ -5,21 +5,23 @@
 //! Songs on YouTube Music ("ATV", the album audio) have a music video under another id, which
 //! YouTube Music's `next` answer names as the song's counterpart (signed in), with where the two
 //! line up. A music video that plays as itself is its own picture. yt-dlp downloads the picture
-//! alone (up to 720p) and `decoder` turns it into frames.
+//! alone (up to 720p), `decoder` turns it into frames and `screen` draws them.
 
 mod decoder;
+mod screen;
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use iced::widget::{column, container, image, text};
-use iced::{Center, ContentFit, Element, Fill, Task};
+use iced::widget::{column, container, text};
+use iced::{Center, Element, Fill, Task};
 use rust_i18n::t;
 use rustypipe::client::{ClientType, RustyPipe};
 use serde_json::{Value, json};
 
 use crate::{App, Message};
 use decoder::{Decoder, Step};
+use screen::Picture;
 
 /// The least time between two restarts of the decoder, so a stuck one does not restart on
 /// every frame.
@@ -65,7 +67,7 @@ pub struct Video {
     decoder: Option<Decoder>,
     last_restart: Option<Instant>,
     /// The picture on screen.
-    pub frame: Option<image::Handle>,
+    frame: Option<Picture>,
 }
 
 impl Video {
@@ -74,9 +76,14 @@ impl Video {
         self.song.as_ref().map(|(_, status)| status)
     }
 
-    /// The picture on screen, once there is one.
-    pub fn frame(&self) -> Option<&image::Handle> {
-        self.frame.as_ref()
+    /// Whether there is a picture on screen.
+    pub fn has_picture(&self) -> bool {
+        self.frame.is_some()
+    }
+
+    /// The picture on screen as large as fits, once there is one.
+    pub fn picture(&self) -> Option<Element<'_, Message>> {
+        self.frame.as_ref().map(screen::view)
     }
 
     /// A line about the video while there is no picture: looking for it, downloading it, or
@@ -96,12 +103,8 @@ impl Video {
 
     /// The picture, as large as fits, or a line about where it is.
     pub fn view(&self) -> Element<'_, Message> {
-        if let Some(frame) = &self.frame {
-            return image(frame.clone())
-                .width(Fill)
-                .height(Fill)
-                .content_fit(ContentFit::Contain)
-                .into();
+        if let Some(picture) = self.picture() {
+            return picture;
         }
         let message = self.note().unwrap_or_default();
         container(column![
@@ -149,13 +152,7 @@ impl Video {
         };
         match step {
             Step::Same => {}
-            Step::New(frame) => {
-                self.frame = Some(image::Handle::from_rgba(
-                    decoder::WIDTH,
-                    decoder::HEIGHT,
-                    frame.pixels,
-                ));
-            }
+            Step::New(frame) => self.frame = Some(frame.picture),
             Step::Restart => {
                 let recently = self
                     .last_restart
