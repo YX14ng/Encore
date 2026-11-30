@@ -11,7 +11,16 @@ use crate::{App, Message, Screen, search, youtube};
 const HISTORY_LIMIT: usize = 30;
 
 /// A screen, with the collection it showed if it was one.
-pub(crate) type Place = (Screen, Option<youtube::Collection>);
+pub(crate) type Place = (Screen, Option<Shown>);
+
+/// The collection a collection screen showed.
+#[derive(Debug, Clone)]
+pub(crate) enum Shown {
+    /// It had loaded: it shows again as it was.
+    Loaded(youtube::Collection),
+    /// It was left before it loaded (or it failed to): it opens again from its card.
+    Opening(youtube::Tile),
+}
 
 impl App {
     /// Shows `screen`, remembering the one shown now (and its collection) for Back. Going
@@ -32,9 +41,10 @@ impl App {
 
     /// Back: the screen shown before, or Home; the screen left is kept for Forward.
     pub(crate) fn go_back(&mut self) -> Task<Message> {
-        let Some(place) = self.history.pop() else {
-            self.screen = Screen::Home;
-            return Task::none();
+        let place = match self.history.pop() {
+            Some(place) => place,
+            None if self.screen == Screen::Home => return Task::none(),
+            None => (Screen::Home, None),
         };
         let here = self.here();
         remember(&mut self.forward, here);
@@ -62,12 +72,17 @@ impl App {
         self.forward.clear();
     }
 
-    /// The screen shown now, with its collection once it has loaded.
+    /// The screen shown now, with its collection: the one loaded, or the card of the one
+    /// still loading.
     fn here(&self) -> Place {
+        if self.screen != Screen::Collection {
+            return (self.screen, None);
+        }
         let (shown, status, _) = self.online.collection();
-        let collection = (self.screen == Screen::Collection && *status == search::Status::Done)
-            .then(|| shown.cloned())
-            .flatten();
+        let collection = match (shown, status) {
+            (Some(collection), search::Status::Done) => Some(Shown::Loaded(collection.clone())),
+            _ => self.online.opened_from().cloned().map(Shown::Opening),
+        };
         (self.screen, collection)
     }
 
@@ -75,7 +90,11 @@ impl App {
         self.screen = screen;
         self.follow_in_sidebar();
         match collection {
-            Some(collection) => self.online.show_collection(collection),
+            Some(Shown::Loaded(collection)) => self.online.show_collection(collection),
+            Some(Shown::Opening(tile)) => {
+                let check = self.check_download(&tile);
+                Task::batch([self.online.open(tile), check])
+            }
             None => Task::none(),
         }
     }
@@ -160,5 +179,62 @@ mod tests {
         let _ = app.handle(Message::Back);
         assert_eq!(app.screen, Screen::Home);
         assert_eq!(app.sidebar.selected, NavItem::Home);
+    }
+
+    #[test]
+    fn back_with_no_history_goes_home_and_forward_returns() {
+        let mut app = App::new();
+        app.screen = Screen::Settings(Tab::Audio);
+        let _ = app.go_back();
+        assert_eq!(app.screen, Screen::Home);
+        assert_eq!(app.sidebar.selected, crate::sidebar::NavItem::Home);
+        let _ = app.go_forward();
+        assert_eq!(app.screen, Screen::Settings(Tab::Audio));
+        let _ = app.go_back();
+        assert!(app.go_back().units() == 0, "Home with no history stays");
+        assert_eq!(app.screen, Screen::Home);
+    }
+
+    #[test]
+    fn a_collection_left_while_loading_opens_again() {
+        use crate::Message;
+        use crate::youtube::{Collection, Tile, TileKind};
+
+        let tile = |id: &str| Tile {
+            kind: TileKind::Album,
+            id: id.to_string(),
+            title: id.to_string(),
+            subtitle: String::new(),
+            image_url: None,
+        };
+        let mut app = App::new();
+        let _ = app.handle(Message::OpenTile(tile("first")));
+        let first = Collection {
+            id: "first".to_string(),
+            kind: TileKind::Album,
+            title: "first".to_string(),
+            subtitle: String::new(),
+            image_url: None,
+            tracks: Vec::new(),
+            artist: None,
+        };
+        let _ = app.handle(Message::CollectionLoaded(
+            "first".to_string(),
+            Ok(crate::youtube::Opened {
+                collection: first,
+                more: None,
+            }),
+        ));
+        let _ = app.handle(Message::OpenTile(tile("second")));
+        // Back to the first one, which had loaded, before the second one came.
+        let _ = app.handle(Message::Back);
+        assert_eq!(
+            app.online.collection().0.map(|c| c.id.as_str()),
+            Some("first")
+        );
+        let _ = app.handle(Message::Forward);
+        assert_eq!(app.screen, Screen::Collection);
+        assert_eq!(*app.online.collection().1, crate::search::Status::Loading);
+        assert!(app.online.take_opening("second"), "it is asked for again");
     }
 }

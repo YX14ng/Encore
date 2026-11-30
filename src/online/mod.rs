@@ -53,6 +53,9 @@ pub struct Online {
     play_when_loaded: bool,
     /// The collection asked for last; an answer about another one, opened before it, is late.
     opening: Option<String>,
+    /// The card the collection screen was opened from last, to open it again from Back or
+    /// Forward if it was left before it loaded.
+    opened_from: Option<Tile>,
     /// Counts searches, so the answer to one typed before the last is dropped.
     searches: u64,
     /// The images downloaded, ready to draw. Their files stay in the disk cache, where
@@ -120,6 +123,7 @@ impl Online {
             recent: recent::Recent::default(),
             play_when_loaded: false,
             opening: None,
+            opened_from: None,
             searches: 0,
             images: HashMap::new(),
             requested_images: HashSet::new(),
@@ -330,6 +334,7 @@ impl Online {
         self.leave_collection();
         self.play_when_loaded = false;
         self.opening = None;
+        self.opened_from = Some(tile.clone());
         // Opened lately: shown as it was left at once, then replaced by a fresh copy.
         if let Some(kept) = self.recent.get(&tile.id).cloned() {
             return Task::batch([
@@ -403,6 +408,7 @@ impl Online {
         self.leave_collection();
         self.play_when_loaded = false;
         self.opening = None;
+        self.opened_from = None;
         Task::batch([self.collection_loaded(Ok(collection)), to_top()])
     }
 
@@ -584,6 +590,11 @@ impl Online {
             .filter(|collection| collection.id == id)
             .or_else(|| self.recent.get(id))
             .map(|collection| collection.tracks.as_slice())
+    }
+
+    /// The card the collection screen was opened from last, if it was opened from one.
+    pub fn opened_from(&self) -> Option<&Tile> {
+        self.opened_from.as_ref()
     }
 
     pub fn collection(&self) -> (Option<&Collection>, &Status, Shared<'_>) {

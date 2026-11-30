@@ -59,7 +59,7 @@ impl App {
 
     /// A downloaded playlist was opened: its song list is fetched again to see whether it
     /// changed on YouTube Music, which turns its Download button into Update.
-    pub(super) fn check_download(&self, tile: &Tile) -> Task<Message> {
+    pub(crate) fn check_download(&self, tile: &Tile) -> Task<Message> {
         if !self.offline.wants_check(&tile.id, tile.kind) {
             return Task::none();
         }
