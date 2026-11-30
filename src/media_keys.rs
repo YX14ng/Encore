@@ -44,6 +44,7 @@ static EVENTS: Mutex<Option<UnboundedReceiver<MediaKey>>> = Mutex::new(None);
 struct Published {
     song: (String, String, String, Option<String>, u32),
     playing: Option<bool>,
+    elapsed: u32,
 }
 
 /// Encore's entry in the desktop's media controls.
@@ -121,7 +122,10 @@ impl MediaKeys {
             self.published.song = song;
             self.published.playing = None;
         }
-        if self.published.playing != Some(playing) || playing {
+        // When the second changes (playing, or a seek), for the position: every call becomes a
+        // D-Bus signal that wakes each panel listening, so not on every message.
+        let moved = self.published.elapsed != elapsed;
+        if self.published.playing != Some(playing) || moved {
             let progress = Some(MediaPosition(Duration::from_secs(u64::from(elapsed))));
             let playback = if nothing {
                 MediaPlayback::Stopped
@@ -132,6 +136,7 @@ impl MediaKeys {
             };
             let _ = self.controls.set_playback(playback);
             self.published.playing = Some(playing);
+            self.published.elapsed = elapsed;
         }
     }
 }

@@ -61,6 +61,29 @@ impl App {
         layout::center_width(self.window_width, columns)
     }
 
+    /// Whether something moves with the song between its seconds: synced lyrics or the video
+    /// on screen, the immersive view (its slow zoom, the visualizer), or a crossfade.
+    fn follows_the_song(&self) -> bool {
+        if self.online.is_fading() || self.immersive {
+            return true;
+        }
+        if self.mini.is_some() {
+            return false;
+        }
+        let lyrics_shown = match self.page {
+            Some(page) => page.tab == crate::now_playing::Tab::Lyrics,
+            None => {
+                let columns = layout::visible_columns(
+                    self.window_width,
+                    self.show_sidebar,
+                    self.panel.is_some(),
+                );
+                self.panel == Some(Panel::Lyrics) && columns.panel
+            }
+        };
+        self.video.on || (lyrics_shown && !self.lyrics.synced().is_empty())
+    }
+
     /// The whole window: sidebar, center column and lyrics, or the immersive view.
     pub(crate) fn view(&self) -> Element<'_, Message> {
         use chrono::Timelike;
@@ -388,10 +411,14 @@ impl App {
         let sliding = self.lyrics_scroll.is_animating(self.now)
             || self.page_sliding()
             || self.lyrics_browse.is_some();
+        // With nothing that follows the song on screen, a few a second still notice soon that
+        // mpv went on into the next song.
         let frames = if sliding {
             window::frames().map(Message::Frame)
-        } else {
+        } else if self.follows_the_song() {
             time::every(Duration::from_millis(33)).map(Message::Frame)
+        } else {
+            time::every(Duration::from_millis(250)).map(Message::Frame)
         };
 
         if self.playback.is_playing {

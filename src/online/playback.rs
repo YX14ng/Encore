@@ -387,6 +387,11 @@ impl Online {
     }
 
     /// Moves a running crossfade along.
+    /// Whether two songs are crossfading, which needs its volumes set many times a second.
+    pub fn is_fading(&self) -> bool {
+        self.mixer.as_ref().is_some_and(Mixer::is_fading)
+    }
+
     pub fn step_fade(&mut self) {
         if let Some(mixer) = &mut self.mixer {
             mixer.step();
