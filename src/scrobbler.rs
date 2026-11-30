@@ -39,9 +39,11 @@ pub struct Listen {
     counted: bool,
 }
 
-/// The first credited artist: Last.fm wants one, YouTube Music joins them with commas.
-fn first_artist(artists: &str) -> &str {
-    artists.split(',').next().unwrap_or(artists).trim()
+/// The first credited artist: Last.fm wants one.
+fn first_artist(track: &SearchTrack) -> String {
+    crate::youtube::artist_list(&track.artist, &track.artists)
+        .first()
+        .map_or_else(String::new, |name| name.trim().to_string())
 }
 
 impl Listen {
@@ -49,7 +51,7 @@ impl Listen {
     pub fn new(track: &SearchTrack, timestamp: i64) -> Self {
         Self {
             scrobble: Scrobble {
-                artist: first_artist(&track.artist).to_string(),
+                artist: first_artist(track),
                 track: track.title.clone(),
                 album: track.album.clone(),
                 duration: track.duration,
@@ -338,6 +340,7 @@ mod tests {
 
     fn track(duration: u32) -> SearchTrack {
         SearchTrack {
+            artists: Vec::new(),
             id: "id".to_string(),
             title: "Usseewa".to_string(),
             artist: "Ado, Someone".to_string(),
@@ -374,6 +377,14 @@ mod tests {
         assert_eq!(scrobble.artist, "Ado");
         assert_eq!(scrobble.timestamp, 1_700_000_000);
         assert_eq!(play(&mut listen, 200), None, "counted twice");
+    }
+
+    #[test]
+    fn a_first_artist_with_a_comma_is_scrobbled_whole() {
+        let mut song = track(200);
+        song.artist = "Tyler, The Creator, Kali Uchis".to_string();
+        song.artists = vec!["Tyler, The Creator".to_string(), "Kali Uchis".to_string()];
+        assert_eq!(Listen::new(&song, 0).scrobble.artist, "Tyler, The Creator");
     }
 
     #[test]

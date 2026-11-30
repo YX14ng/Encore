@@ -9,25 +9,23 @@ use crate::song::Song;
 use crate::youtube::{self, SongPlace};
 use crate::{App, Message};
 
-/// How the artists' names are joined in a song's artist line (see `youtube::artist_names`).
-const SEPARATOR: &str = ", ";
+use youtube::ARTIST_SEPARATOR as SEPARATOR;
 
 /// `song`'s artists and album, each artist a link to their page.
 pub fn byline(song: &Song, size: f32, color: Color) -> Rich<'_, String, Message> {
-    rich_text(spans(&song.artist, &song.album))
-        .size(size)
-        .color(color)
-        .wrapping(Wrapping::None)
-        .on_link_click(Message::GoToArtist)
+    rich_text(spans(
+        youtube::artist_list(&song.artist, &song.artists),
+        &song.album,
+    ))
+    .size(size)
+    .color(color)
+    .wrapping(Wrapping::None)
+    .on_link_click(Message::GoToArtist)
 }
 
-fn spans<'a>(artist: &'a str, album: &'a str) -> Vec<Span<'a, String>> {
+fn spans<'a>(artists: Vec<&'a str>, album: &'a str) -> Vec<Span<'a, String>> {
     let mut spans = Vec::new();
-    for (index, name) in artist
-        .split(SEPARATOR)
-        .filter(|name| !name.is_empty())
-        .enumerate()
-    {
+    for (index, name) in artists.into_iter().enumerate() {
         if index > 0 {
             spans.push(span(SEPARATOR));
         }
@@ -83,7 +81,8 @@ mod tests {
 
     #[test]
     fn each_artist_is_a_link_and_the_album_is_not() {
-        let two = spans("Ado, Vaundy", "Kyougen");
+        let list = |joined| youtube::artist_list(joined, &[]);
+        let two = spans(list("Ado, Vaundy"), "Kyougen");
         assert_eq!(
             shown(&two),
             [
@@ -94,10 +93,31 @@ mod tests {
                 ("Kyougen".to_string(), None),
             ]
         );
-        assert_eq!(shown(&spans("", "Album")), [("Album".to_string(), None)]);
         assert_eq!(
-            shown(&spans("cattpur", "")),
+            shown(&spans(list(""), "Album")),
+            [("Album".to_string(), None)]
+        );
+        assert_eq!(
+            shown(&spans(list("cattpur"), "")),
             [("cattpur".to_string(), Some("cattpur".to_string()))]
+        );
+    }
+
+    #[test]
+    fn a_name_with_a_comma_stays_one_link() {
+        let artists = ["Tyler, The Creator".to_string(), "Kali Uchis".to_string()];
+        let joined = artists.join(SEPARATOR);
+        let line = spans(youtube::artist_list(&joined, &artists), "");
+        assert_eq!(
+            shown(&line),
+            [
+                (
+                    "Tyler, The Creator".to_string(),
+                    Some("Tyler, The Creator".to_string())
+                ),
+                (", ".to_string(), None),
+                ("Kali Uchis".to_string(), Some("Kali Uchis".to_string())),
+            ]
         );
     }
 }

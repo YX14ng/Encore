@@ -517,6 +517,7 @@ mod tests {
             tracks: songs
                 .iter()
                 .map(|song| SearchTrack {
+                    artists: Vec::new(),
                     id: (*song).to_string(),
                     title: (*song).to_string(),
                     artist: String::new(),

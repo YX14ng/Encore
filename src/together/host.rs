@@ -274,6 +274,7 @@ mod tests {
     fn state(id: &str, position_ms: u64, playing: bool) -> State {
         State {
             track: Some(Track {
+                artists: Vec::new(),
                 id: id.to_string(),
                 title: String::new(),
                 artist: String::new(),

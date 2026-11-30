@@ -387,6 +387,7 @@ mod tests {
         let tracks: Vec<SearchTrack> = ["a", "b", "c", "d", "e"]
             .iter()
             .map(|id| SearchTrack {
+                artists: Vec::new(),
                 id: (*id).to_string(),
                 title: (*id).to_string(),
                 artist: String::new(),
@@ -437,6 +438,7 @@ mod tests {
         let tracks: Vec<SearchTrack> = ["a", "b"]
             .iter()
             .map(|id| SearchTrack {
+                artists: Vec::new(),
                 id: (*id).to_string(),
                 title: (*id).to_string(),
                 artist: String::new(),

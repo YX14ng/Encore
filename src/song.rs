@@ -9,6 +9,8 @@ use crate::youtube::SearchTrack;
 pub struct Song {
     pub title: String,
     pub artist: String,
+    /// The artists one by one, when known (see `SearchTrack::artists`).
+    pub artists: Vec<String>,
     pub album: String,
     pub cover: Option<image::Handle>,
     /// The cover as a `file://` URL, for the desktop's media controls (MPRIS).
@@ -30,6 +32,7 @@ impl Song {
         Self {
             title: String::new(),
             artist: String::new(),
+            artists: Vec::new(),
             album: String::new(),
             cover: None,
             art_url: None,
@@ -46,6 +49,7 @@ impl Song {
         Self {
             title: track.title.clone(),
             artist: track.artist.clone(),
+            artists: Vec::new(),
             album: track.album.clone(),
             cover: Some(image::Handle::from_path(mock::cover_path(&track.cover))),
             art_url: Some(format!(
@@ -60,6 +64,7 @@ impl Song {
         Self {
             title: track.title.clone(),
             artist: track.artist.clone(),
+            artists: track.artists.clone(),
             album: track.album.clone(),
             cover,
             // Covers are kept on disk once downloaded (see `download::bytes`).

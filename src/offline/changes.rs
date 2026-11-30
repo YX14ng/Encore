@@ -133,6 +133,7 @@ mod tests {
 
     fn song(id: &str) -> SearchTrack {
         SearchTrack {
+            artists: Vec::new(),
             id: id.to_string(),
             title: id.to_string(),
             artist: String::new(),

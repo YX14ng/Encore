@@ -256,6 +256,7 @@ mod tests {
         };
         let playing = State {
             track: Some(Track {
+                artists: Vec::new(),
                 id: "Qp3b-RXtz4w".to_string(),
                 title: "Usseewa".to_string(),
                 artist: "Ado".to_string(),

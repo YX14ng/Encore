@@ -44,6 +44,7 @@ mod tests {
             image_url: None,
             tracks: (0..songs)
                 .map(|index| crate::youtube::SearchTrack {
+                    artists: Vec::new(),
                     id: format!("{id}-{index}"),
                     title: String::new(),
                     artist: String::new(),

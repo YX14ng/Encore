@@ -20,7 +20,12 @@ const COVER_MAX_WIDTH: u32 = 544;
 pub struct SearchTrack {
     pub id: String,
     pub title: String,
+    /// The artists' names joined with ", ", as the song's lines show them.
     pub artist: String,
+    /// The artists one by one, when known: a name may itself have a comma ("Tyler, The
+    /// Creator"), so `artist` cannot be split back. Songs saved before it was kept have none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub artists: Vec<String>,
     pub album: String,
     pub duration: u32,
     pub cover_url: Option<String>,
@@ -420,6 +425,11 @@ pub(crate) fn track(item: &TrackItem) -> SearchTrack {
         id: item.id.clone(),
         title: item.name.clone(),
         artist: artist_names(&item.artists),
+        artists: item
+            .artists
+            .iter()
+            .map(|artist| artist.name.clone())
+            .collect(),
         album: item
             .album
             .as_ref()
@@ -465,12 +475,28 @@ pub(crate) fn playlist_tile(item: &MusicPlaylistItem) -> Tile {
     }
 }
 
+/// The artists of a song one by one: `artists` when known, else `joined` cut at each ", ",
+/// which goes wrong only for a name that has a comma itself.
+pub fn artist_list<'a>(joined: &'a str, artists: &'a [String]) -> Vec<&'a str> {
+    if artists.is_empty() {
+        joined
+            .split(ARTIST_SEPARATOR)
+            .filter(|name| !name.trim().is_empty())
+            .collect()
+    } else {
+        artists.iter().map(String::as_str).collect()
+    }
+}
+
+/// How the artists' names are joined in a song's artist line.
+pub const ARTIST_SEPARATOR: &str = ", ";
+
 fn artist_names(artists: &[rustypipe::model::ArtistId]) -> String {
     artists
         .iter()
         .map(|artist| artist.name.as_str())
         .collect::<Vec<_>>()
-        .join(", ")
+        .join(ARTIST_SEPARATOR)
 }
 
 /// How big the cover of the song playing is asked for: sharp on the now playing page.

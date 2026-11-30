@@ -591,6 +591,7 @@ mod tests {
 
     fn track(album: &str) -> SearchTrack {
         SearchTrack {
+            artists: Vec::new(),
             id: "id".to_string(),
             title: "Title".to_string(),
             artist: "Artist".to_string(),

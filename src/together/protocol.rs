@@ -41,10 +41,16 @@ pub struct Track {
     pub id: String,
     pub title: String,
     pub artist: String,
+    /// The artists one by one; hosts before 0.9.3 do not send them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub artists: Vec<String>,
     pub album: String,
     pub duration: u32,
     pub cover_url: Option<String>,
 }
+
+/// The most artists kept of a song from the host.
+const MAX_ARTISTS: usize = 20;
 
 impl Track {
     pub fn from_search(track: &SearchTrack) -> Self {
@@ -52,6 +58,7 @@ impl Track {
             id: track.id.clone(),
             title: track.title.clone(),
             artist: track.artist.clone(),
+            artists: track.artists.clone(),
             album: track.album.clone(),
             duration: track.duration,
             cover_url: track.cover_url.clone(),
@@ -62,6 +69,12 @@ impl Track {
     /// is not on YouTube's image servers is dropped: the guest downloads it and keeps it.
     pub fn checked(&self) -> Option<SearchTrack> {
         is_video_id(&self.id).then(|| SearchTrack {
+            artists: self
+                .artists
+                .iter()
+                .take(MAX_ARTISTS)
+                .map(|name| cut(name))
+                .collect(),
             id: self.id.clone(),
             title: cut(&self.title),
             artist: cut(&self.artist),
@@ -157,6 +170,7 @@ mod tests {
 
     fn track(id: &str) -> Track {
         Track {
+            artists: Vec::new(),
             id: id.to_string(),
             title: "Usseewa".to_string(),
             artist: "Ado".to_string(),
@@ -189,6 +203,16 @@ mod tests {
         assert!(checked.title.starts_with("ab"));
         assert_eq!(checked.title.chars().count(), MAX_TEXT);
         assert_eq!(checked.cover_url, None);
+    }
+
+    #[test]
+    fn songs_from_older_hosts_come_without_artists_one_by_one() {
+        let old = r#"{"id":"Qp3b-RXtz4w","title":"Usseewa","artist":"Ado","album":"Kyougen","duration":203,"cover_url":null}"#;
+        let track: Track = serde_json::from_str(old).expect("an older host's song");
+        assert!(track.checked().expect("valid").artists.is_empty());
+        let mut new = track.clone();
+        new.artists = vec!["Ado".to_string(); 50];
+        assert_eq!(new.checked().expect("valid").artists.len(), MAX_ARTISTS);
     }
 
     #[test]

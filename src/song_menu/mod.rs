@@ -234,6 +234,7 @@ mod tests {
 
     fn song(album: &str) -> SearchTrack {
         SearchTrack {
+            artists: Vec::new(),
             id: "abcdefghijk".to_string(),
             title: "Usseewa".to_string(),
             artist: "Ado".to_string(),

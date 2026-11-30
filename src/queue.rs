@@ -295,6 +295,7 @@ mod tests {
     fn songs(count: usize) -> Vec<SearchTrack> {
         (0..count)
             .map(|index| SearchTrack {
+                artists: Vec::new(),
                 id: index.to_string(),
                 title: format!("Song {index}"),
                 artist: String::new(),
