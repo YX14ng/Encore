@@ -78,18 +78,28 @@ impl Queue {
         self.source.as_deref() == Some(id)
     }
 
-    /// Adds songs of the queue's collection that loaded after it started. With `shuffle`
-    /// each lands at a random place among the songs still to play (which keeps every order
-    /// of them equally likely); else they go at the end.
+    /// Adds songs of the queue's collection that loaded after it started, ahead of any song
+    /// autoplay added. With `shuffle` each lands at a random place among the songs still to
+    /// play (which keeps every order of them equally likely); else they go last.
+    ///
+    /// The song right after the one playing keeps its place: it may already be downloaded and
+    /// queued in mpv to follow with no gap. Before anything plays, the first song keeps its own.
     pub fn extend(&mut self, tracks: Vec<SearchTrack>, shuffle: bool, rng: &mut fastrand::Rng) {
         for track in tracks {
             let index = self.tracks.len();
             self.tracks.push(track);
-            let first_free = self.cursor.map_or(0, |cursor| cursor + 1);
+            let first_free = self
+                .cursor
+                .map_or(1, |cursor| cursor + 2)
+                .min(self.order.len());
+            let end = self.order[first_free..]
+                .iter()
+                .position(|song| self.suggested.contains(song))
+                .map_or(self.order.len(), |at| first_free + at);
             let at = if shuffle {
-                rng.usize(first_free..=self.order.len())
+                rng.usize(first_free..=end)
             } else {
-                self.order.len()
+                end
             };
             self.order.insert(at, index);
         }
@@ -456,6 +466,38 @@ mod tests {
             (0.4..0.6).contains(&share),
             "late songs are not mixed in: {share}"
         );
+    }
+
+    #[test]
+    fn songs_that_load_later_leave_the_next_song_and_suggestions_alone() {
+        let mut rng = fastrand::Rng::with_seed(3);
+        for _ in 0..100 {
+            let mut queue = Queue::default();
+            queue.replace(songs(3), 0, true, &mut rng);
+            let first = queue.order[0];
+            queue.extend(songs(5), true, &mut rng);
+            assert_eq!(queue.order[0], first, "the song starting stays first");
+            queue.set_playing(first);
+            let next = queue.next(false);
+            let similar = songs(2).into_iter().map(|mut song| {
+                song.id = format!("similar {}", song.id);
+                song
+            });
+            assert_eq!(queue.add_suggested(similar.collect()), 2);
+            queue.extend(songs(5), true, &mut rng);
+            assert_eq!(
+                queue.next(false),
+                next,
+                "the next song may be queued in mpv"
+            );
+            let ahead = queue.upcoming();
+            assert!(
+                ahead[ahead.len() - 2..]
+                    .iter()
+                    .all(|song| queue.is_suggested(*song)),
+                "suggestions stay last: {ahead:?}"
+            );
+        }
     }
 
     #[test]
