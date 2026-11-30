@@ -1,7 +1,11 @@
 # Builds Encore's packages when a version tag (v0.1.0) is pushed, and attaches them to the
 # GitHub release of that tag: the binary as .tar.gz and the .deb on Ubuntu 24.04 (the base of
-# Linux Mint 22), the .rpm on Fedora, the Arch package, and the Windows installer and .zip. Run by hand on a
-# branch, it builds everything and keeps the packages as the run's artifacts.
+# Linux Mint 22), the .rpm on Fedora, the Arch package, and the Windows installer and .zip. Run by
+# hand on a branch, it builds everything and keeps the packages as the run's artifacts.
+#
+# Encore installs these packages on its users' machines, as root, so the builds may only read
+# the repository: one last job, which runs no build, is the only one allowed to publish. Actions
+# are pinned to commits, and the checkout keeps no token for the build scripts to find.
 name: Release
 
 on:
@@ -10,20 +14,24 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   ubuntu:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libmpv-dev
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Build
         run: cargo build --release --locked
+      - name: Test
+        run: cargo test --release --locked
       - name: Package the binary
         run: |
           name=encore-${GITHUB_REF_NAME#v}-x86_64-linux
@@ -35,10 +43,10 @@ jobs:
         run: |
           cargo install cargo-deb --locked
           cargo deb --no-build
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          files: |
+          name: encore-ubuntu
+          path: |
             encore-*.tar.gz
             target/debian/*.deb
 
@@ -49,18 +57,20 @@ jobs:
       - name: Install build dependencies
         run: |
           dnf install -y git gcc pkgconf-pkg-config gtk3-devel webkit2gtk4.1-devel libsoup3-devel mpv-devel rpm-build
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Build
         run: cargo build --release --locked
       - name: Package the .rpm
         run: |
           cargo install cargo-generate-rpm --locked
           cargo generate-rpm
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          files: target/generate-rpm/*.rpm
+          name: encore-fedora
+          path: target/generate-rpm/*.rpm
 
   arch:
     runs-on: ubuntu-24.04
@@ -71,7 +81,9 @@ jobs:
           pacman -Syu --noconfirm --needed base-devel git
           useradd -m builder
           echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       # The PKGBUILD downloads a tagged release, whose checksum is only known once it is out:
       # here it builds this checkout instead, in a folder of its own (inside the checkout,
       # cargo would look through makepkg's folders, which only their owner can read).
@@ -88,14 +100,10 @@ jobs:
           chown -R builder "$build"
           (cd "$build" && sudo -u builder makepkg --syncdeps --noconfirm)
           cp "$build"/*.pkg.tar.zst dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: encore-arch
           path: dist/*.pkg.tar.zst
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          files: dist/*.pkg.tar.zst
 
   windows:
     runs-on: windows-2025
@@ -103,25 +111,40 @@ jobs:
       # Where the import library made from libmpv's DLL is.
       RUSTFLAGS: -L native=${{ github.workspace }}\deps\mpv
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
       - name: Download libmpv, yt-dlp, deno and ffmpeg
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           mkdir -p deps
-          mpv=$(gh release view -R shinchiro/mpv-winbuild-cmake --json assets \
+          # Downloads asset $3 of release $2 of repository $1 into deps/, and checks it against
+          # the SHA-256 GitHub keeps for it, so a file swapped or cut short on the way is refused.
+          fetch() {
+            gh release download "$2" -R "$1" -p "$3" -D deps --clobber
+            want=$(gh release view "$2" -R "$1" --json assets \
+              --jq ".assets[] | select(.name == \"$3\") | .digest" | sed 's/^sha256://')
+            [ -n "$want" ] || { echo "no checksum for $3"; exit 1; }
+            echo "$want  deps/$3" | sha256sum -c -
+          }
+          latest() { gh release view -R "$1" --json tagName --jq .tagName; }
+          mpv_repo=shinchiro/mpv-winbuild-cmake
+          mpv_tag=$(latest "$mpv_repo")
+          mpv=$(gh release view "$mpv_tag" -R "$mpv_repo" --json assets \
             --jq '.assets[].name | select(test("^mpv-dev-x86_64-[0-9]"))')
-          gh release download -R shinchiro/mpv-winbuild-cmake -p "$mpv" -D deps
+          fetch "$mpv_repo" "$mpv_tag" "$mpv"
           7z x -y -odeps/mpv "deps/$mpv" > /dev/null
-          gh release download -R yt-dlp/yt-dlp -p yt-dlp.exe -D deps
-          gh release download -R denoland/deno -p deno-x86_64-pc-windows-msvc.zip -D deps
+          fetch yt-dlp/yt-dlp "$(latest yt-dlp/yt-dlp)" yt-dlp.exe
+          fetch denoland/deno "$(latest denoland/deno)" deno-x86_64-pc-windows-msvc.zip
           7z x -y -odeps "deps/deno-x86_64-pc-windows-msvc.zip" > /dev/null
           ffmpeg=$(gh release view latest -R BtbN/FFmpeg-Builds --json assets \
             --jq '[.assets[].name | select(test("^ffmpeg-n[0-9.]+-latest-win64-gpl-shared-[0-9.]+\\.zip$"))] | sort | last')
-          gh release download latest -R BtbN/FFmpeg-Builds -p "$ffmpeg" -D deps
+          fetch BtbN/FFmpeg-Builds latest "$ffmpeg"
           7z x -y -odeps "deps/$ffmpeg" > /dev/null
           mv "deps/${ffmpeg%.zip}" deps/ffmpeg
           ls deps deps/mpv deps/ffmpeg/bin
@@ -162,15 +185,31 @@ jobs:
         run: |
           choco install innosetup --no-progress -y
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSION" packaging\windows\encore.iss
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: encore-windows
           path: |
             dist/*.zip
             dist/*-setup.exe
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+
+  # The only job that may write: it attaches what the others built to the tag's release.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [ubuntu, fedora, arch, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: packages
+          merge-multiple: true
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
-            dist/*.zip
-            dist/*-setup.exe
+            packages/**/*.tar.gz
+            packages/**/*.deb
+            packages/**/*.rpm
+            packages/**/*.pkg.tar.zst
+            packages/**/*.zip
+            packages/**/*-setup.exe
