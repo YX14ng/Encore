@@ -373,7 +373,7 @@ impl App {
             Message::Restored(Err(library::RestoreError::Expired)) => {
                 return self.session_rejected();
             }
-            Message::SilentSignIn(result) => return self.silent_sign_in_done(result),
+            Message::SilentSignIn(run, result) => return self.silent_sign_in_done(run, result),
             Message::Restored(Err(library::RestoreError::NoSession)) => {
                 self.account = Account::SignedOut;
                 library::clear_cache();
@@ -383,6 +383,9 @@ impl App {
                 if !matches!(self.account, Account::SignedIn(_)) {
                     self.account = Account::SignedOut;
                 }
+                // The session still needs renewing once the network is back; renewing tries
+                // again by itself while it is not.
+                return self.start_renewal();
             }
             Message::SignOut => {
                 self.stop_renewal();

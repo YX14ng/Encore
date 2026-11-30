@@ -121,18 +121,24 @@ impl App {
         }
         self.renewal.retried = true;
         crate::notes::session("signing in again with no window");
-        Task::perform(
-            crate::sign_in_window::sign_in_silently(),
-            Message::SilentSignIn,
-        )
+        let run = self.renewal.run;
+        Task::perform(crate::sign_in_window::sign_in_silently(), move |result| {
+            Message::SilentSignIn(run, result)
+        })
     }
 
     /// Signing in again with no window finished: the new session is loaded, or the user is
     /// asked to sign in.
     pub(crate) fn silent_sign_in_done(
         &mut self,
+        run: u64,
         result: Result<String, crate::sign_in_window::Silent>,
     ) -> Task<Message> {
+        // Signed out while it ran: its session must not sign the user back in.
+        if run != self.renewal.run {
+            crate::notes::session("a sign-in with no window ended after signing out");
+            return Task::none();
+        }
         match result {
             Ok(cookie) => {
                 crate::notes::session("signed in again with no window");
@@ -248,9 +254,19 @@ mod tests {
     #[test]
     fn a_failed_quiet_sign_in_asks_the_user() {
         let mut app = app(true);
-        let task = app.silent_sign_in_done(Err(crate::sign_in_window::Silent::NeedsYou));
+        let run = app.renewal.run;
+        let task = app.silent_sign_in_done(run, Err(crate::sign_in_window::Silent::NeedsYou));
         assert_eq!(task.units(), 0);
         assert!(app.session_expired);
+    }
+
+    #[test]
+    fn a_quiet_sign_in_that_ends_after_signing_out_is_dropped() {
+        let mut app = app(true);
+        let run = app.renewal.run;
+        app.stop_renewal();
+        let task = app.silent_sign_in_done(run, Ok("SAPISID=x".to_string()));
+        assert_eq!(task.units(), 0, "it does not sign in");
     }
 
     #[test]

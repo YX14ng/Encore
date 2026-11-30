@@ -384,7 +384,8 @@ enum Message {
     /// The sign-in window closed: the session's cookies, or why there are none.
     SignInWindowClosed(Result<String, String>),
     /// Signing in again with no window finished: the new session, or why not.
-    SilentSignIn(Result<String, sign_in_window::Silent>),
+    /// A sign-in with no window, started by renewal run `.0`, ended.
+    SilentSignIn(u64, Result<String, sign_in_window::Silent>),
     /// The main window's handle, for the Windows media controls.
     #[cfg(windows)]
     MainWindowFound(u64),
