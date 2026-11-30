@@ -12,6 +12,10 @@ use super::invite::Invite;
 use super::protocol::{self, State, ToGuest, ToHost};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// A host that plays sends where it is every few seconds; this long without a word means it is
+/// gone (asleep, off the network) even if the connection was never closed. A paused host may
+/// say nothing at all.
+const SILENT_HOST: Duration = Duration::from_secs(30);
 
 /// What joining needs; also what identifies the subscription.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -57,8 +61,21 @@ async fn follow(config: &Config, output: &mut mpsc::Sender<Event>) -> String {
         return t!("together.connection_lost", error = error).into_owned();
     }
     let mut reader = BufReader::new(read);
+    let mut host_plays = false;
     loop {
-        let event = match protocol::receive::<_, ToGuest>(&mut reader).await {
+        let message = protocol::receive::<_, ToGuest>(&mut reader);
+        let message = if host_plays {
+            match tokio::time::timeout(SILENT_HOST, message).await {
+                Ok(message) => message,
+                Err(_) => return t!("together.no_answer").into_owned(),
+            }
+        } else {
+            message.await
+        };
+        if let Ok(Some(ToGuest::State(state))) = &message {
+            host_plays = state.playing;
+        }
+        let event = match message {
             Ok(Some(ToGuest::Welcome { host })) => Event::Joined {
                 host: protocol::cut(&host),
             },

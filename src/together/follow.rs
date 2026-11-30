@@ -239,11 +239,15 @@ impl App {
             }
             return self.online.play_queue(vec![track], 0);
         }
+        // The host's number comes from another computer: it never goes past the song's end.
+        let end = u64::from(track.duration) * 1000;
         let expected = if state.playing {
-            state.position_ms + received.elapsed().as_millis() as u64
+            let elapsed = u64::try_from(received.elapsed().as_millis()).unwrap_or(u64::MAX);
+            state.position_ms.saturating_add(elapsed)
         } else {
             state.position_ms
         };
+        let expected = if end > 0 { expected.min(end) } else { expected };
         if expected.abs_diff(u64::from(self.position_ms())) > DRIFT_MS {
             self.seek(expected as f32 / 1000.0);
         }

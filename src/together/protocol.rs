@@ -59,7 +59,7 @@ impl Track {
     }
 
     /// The song to play, if the id is a real YouTube id. Long texts are cut and a cover that
-    /// is not an https address is dropped.
+    /// is not on YouTube's image servers is dropped: the guest downloads it and keeps it.
     pub fn checked(&self) -> Option<SearchTrack> {
         is_video_id(&self.id).then(|| SearchTrack {
             id: self.id.clone(),
@@ -70,11 +70,26 @@ impl Track {
             cover_url: self
                 .cover_url
                 .as_ref()
-                .filter(|url| url.starts_with("https://") && url.len() <= 1000)
+                .filter(|url| is_cover_url(url))
                 .cloned(),
             entry: None,
         })
     }
+}
+
+/// Whether `url` is an image on the servers YouTube Music's covers come from.
+fn is_cover_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://").filter(|_| url.len() <= 1000) else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    !host.contains('@')
+        && ["googleusercontent.com", "ytimg.com", "ggpht.com"]
+            .iter()
+            .any(|domain| {
+                host.strip_suffix(domain)
+                    .is_some_and(|sub| sub.ends_with('.'))
+            })
 }
 
 /// Whether `id` looks like a YouTube video id: 11 characters of letters, digits, `_` and `-`.
@@ -174,6 +189,26 @@ mod tests {
         assert!(checked.title.starts_with("ab"));
         assert_eq!(checked.title.chars().count(), MAX_TEXT);
         assert_eq!(checked.cover_url, None);
+    }
+
+    #[test]
+    fn only_youtube_covers_are_downloaded() {
+        for url in [
+            "https://lh3.googleusercontent.com/abc=w544-h544",
+            "https://i.ytimg.com/vi/Qp3b-RXtz4w/hqdefault.jpg",
+            "https://yt3.ggpht.com/abc",
+        ] {
+            assert!(is_cover_url(url), "{url}");
+        }
+        for url in [
+            "http://lh3.googleusercontent.com/abc",
+            "https://example.com/huge.iso",
+            "https://googleusercontent.com.example.com/x",
+            "https://evilytimg.com/x",
+            "https://user@i.ytimg.com/x",
+        ] {
+            assert!(!is_cover_url(url), "{url}");
+        }
     }
 
     #[tokio::test]
