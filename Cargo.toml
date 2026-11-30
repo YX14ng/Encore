@@ -20,7 +20,9 @@ lindera = { version = "6", features = ["embed-ipadic"] }
 rustfft = "6"
 rust-i18n = "3"
 md5 = "0.8"
-notify-rust = { version = "4", default-features = false, features = ["z-with-tokio"] }
+# 4.19 moved to zbus 6 while iced and souvlaki are on zbus 5: two D-Bus stacks in the binary.
+# Let go of the pin once iced moves to zbus 6.
+notify-rust = { version = "~4.18", default-features = false, features = ["z-with-tokio"] }
 pinyin = { version = "0.11", default-features = false, features = ["with_tone"] }
 reqwest = "0.12"
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
