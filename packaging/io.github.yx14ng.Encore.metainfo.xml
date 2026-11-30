@@ -52,6 +52,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.3" date="2026-11-30">
+      <description>
+        <p>Up and Down no longer change the volume while typing, and the playback speed is saved once its slider is let go. Back and Forward open again a collection left before it loaded. Taking out of a download the song downloading no longer skips the one after it, and a download whose songs partly failed offers to download the missing ones. An artist whose name has a comma is scrobbled and linked whole. Covers are worked out away from the window, the visualizer measures songs only in the immersive view and without keeping them whole in memory, and Encore lets go of Discord while it has nothing to show.</p>
+      </description>
+    </release>
     <release version="0.9.2" date="2026-11-30">
       <description>
         <p>Playlist changes are sent once, so a slow answer from YouTube can no longer create a playlist or add a song twice. A song whose file cannot be opened gives way to the next one instead of staying at 0:00, and after too many failures Encore stops on the last song that failed, which Play tries again. Pausing while a song downloads keeps it paused, the next song keeps its place when more of a shuffled playlist loads, and a playlist dialog stays open while YouTube applies its change.</p>
