@@ -52,6 +52,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.4" date="2026-11-30">
+      <description>
+        <p>On Linux, Encore draws its window with Vulkan alone when the GPU supports it, so OpenGL and Mesa's drivers are no longer loaded next to it: about 27 MB less memory and a faster start. Music videos come from ffmpeg in a third of the bytes and the GPU turns them into colors, which takes about a third less CPU while a video plays, and a frame is sent to the GPU only once.</p>
+      </description>
+    </release>
     <release version="0.9.3" date="2026-11-30">
       <description>
         <p>Up and Down no longer change the volume while typing, and the playback speed is saved once its slider is let go. Back and Forward open again a collection left before it loaded. Taking out of a download the song downloading no longer skips the one after it, and a download whose songs partly failed offers to download the missing ones. An artist whose name has a comma is scrobbled and linked whole. Covers are worked out away from the window, the visualizer measures songs only in the immersive view and without keeping them whole in memory, and Encore lets go of Discord while it has nothing to show.</p>
