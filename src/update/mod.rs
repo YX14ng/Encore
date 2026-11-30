@@ -554,8 +554,9 @@ impl App {
                 if self.audio_settings.change(change) {
                     self.apply_audio();
                 } else if let audio_settings::AudioChange::Speed(_) = change {
-                    // Speed is cheap to change, so it follows the slider while dragging.
-                    self.apply_audio();
+                    // Speed is cheap to change, so it follows the slider while dragging; it is
+                    // saved once the slider is let go.
+                    self.audio_error = self.online.apply_audio(&self.audio_settings).err();
                 }
             }
             Message::AudioChangeDone => self.apply_audio(),
