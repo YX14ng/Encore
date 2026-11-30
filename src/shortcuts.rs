@@ -1,10 +1,12 @@
 //! The player's keyboard shortcuts: ↑ and ↓ turn the volume by the mouse wheel's step, ← and →
 //! go back or forward five seconds, and Space plays or pauses. Keys a text field takes (← and
 //! → while typing a search) never reach them, and while search suggestions show, ↑ and ↓ go
-//! through those instead.
+//! through those instead. ↑ and ↓ leave the volume alone while a text field has the focus.
 
-use iced::Task;
+use iced::advanced::widget::operation::{Focusable, Operation, Outcome};
+use iced::advanced::widget::{Id, operate};
 use iced::keyboard::{self, Key, key::Named};
+use iced::{Rectangle, Task};
 
 use crate::{App, Message, volume};
 
@@ -18,6 +20,8 @@ pub enum Shortcut {
     Back,
     Forward,
     PlayPause,
+    /// ↑ or ↓ with no text field focused: turns the volume this many notches.
+    Volume(i32),
 }
 
 /// The shortcut of a key press with no modifier held, if it is one.
@@ -44,8 +48,9 @@ impl App {
         match shortcut {
             Shortcut::VolumeUp if self.online.step_suggestion(-1) => {}
             Shortcut::VolumeDown if self.online.step_suggestion(1) => {}
-            Shortcut::VolumeUp => self.step_volume(1),
-            Shortcut::VolumeDown => self.step_volume(-1),
+            Shortcut::VolumeUp => return volume_unless_typing(1),
+            Shortcut::VolumeDown => return volume_unless_typing(-1),
+            Shortcut::Volume(notches) => self.step_volume(notches),
             Shortcut::Back => self.jump(-SEEK_SECONDS),
             Shortcut::Forward => self.jump(SEEK_SECONDS),
             Shortcut::PlayPause => return self.handle(Message::TogglePlay),
@@ -78,6 +83,35 @@ impl App {
             duration => (duration as f32 - 1.0).max(0.0),
         };
         self.seek(at.clamp(0.0, end));
+    }
+}
+
+/// Turns the volume `notches` notches, unless a text field has the focus: there ↑ and ↓ belong
+/// to the typing (a text field lets them through, as it has no use for them).
+fn volume_unless_typing(notches: i32) -> Task<Message> {
+    operate(AnyFocused(false)).then(move |typing| {
+        if typing {
+            Task::none()
+        } else {
+            Task::done(Message::Shortcut(Shortcut::Volume(notches)))
+        }
+    })
+}
+
+/// Whether any widget has the focus, with an id or not.
+struct AnyFocused(bool);
+
+impl Operation<bool> for AnyFocused {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<bool>)) {
+        operate(self);
+    }
+
+    fn focusable(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
+        self.0 |= state.is_focused();
+    }
+
+    fn finish(&self) -> Outcome<bool> {
+        Outcome::Some(self.0)
     }
 }
 
@@ -123,10 +157,12 @@ mod tests {
         let mut app = App::new();
         app.audio_settings.volume = 50.0;
         app.audio_settings.volume_step = 5;
-        let _ = app.shortcut(Shortcut::VolumeUp);
+        // ↑ first asks the window whether a text field has the focus.
+        assert_eq!(app.shortcut(Shortcut::VolumeUp).units(), 1);
+        assert_eq!(app.audio_settings.volume, 50.0);
+        let _ = app.shortcut(Shortcut::Volume(1));
         assert_eq!(app.audio_settings.volume, 55.0);
-        let _ = app.shortcut(Shortcut::VolumeDown);
-        let _ = app.shortcut(Shortcut::VolumeDown);
+        let _ = app.shortcut(Shortcut::Volume(-2));
         assert_eq!(app.audio_settings.volume, 45.0);
 
         // Tests start on a sample song, which keeps its time on the clock.
@@ -164,10 +200,30 @@ mod tests {
         let _ = app.handle(Message::Search);
         assert_eq!(app.online.query, "ado");
         assert!(app.online.suggestions().is_empty());
-        let _ = app.shortcut(Shortcut::VolumeUp);
-        assert!(
-            app.audio_settings.volume > 50.0,
-            "the arrows turn the volume again"
+        assert_eq!(
+            app.shortcut(Shortcut::VolumeUp).units(),
+            1,
+            "the arrows go back to the volume, unless a field has the focus"
         );
+    }
+
+    struct Field(bool);
+
+    impl Focusable for Field {
+        fn is_focused(&self) -> bool {
+            self.0
+        }
+        fn focus(&mut self) {}
+        fn unfocus(&mut self) {}
+    }
+
+    #[test]
+    fn a_focused_field_is_found_with_or_without_an_id() {
+        let mut look = AnyFocused(false);
+        look.focusable(None, Rectangle::default(), &mut Field(false));
+        assert!(matches!(look.finish(), Outcome::Some(false)));
+        look.focusable(None, Rectangle::default(), &mut Field(true));
+        look.focusable(None, Rectangle::default(), &mut Field(false));
+        assert!(matches!(look.finish(), Outcome::Some(true)));
     }
 }
