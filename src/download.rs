@@ -5,8 +5,10 @@
 //! with yt-dlp first and then played from the cache.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, Weak};
 
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
@@ -91,6 +93,24 @@ impl Source {
 }
 
 pub use crate::platform::cache_dir;
+
+/// The lock of one download (a folder and a song). Playing, preloading and warming up can all
+/// ask for the same song at once; two yt-dlp writing the same `.part` file would spoil it, so
+/// the later ones wait and then find the finished file.
+fn one_at_a_time(key: PathBuf) -> Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: LazyLock<Mutex<HashMap<PathBuf, Weak<tokio::sync::Mutex<()>>>>> =
+        LazyLock::new(Mutex::default);
+    let Ok(mut locks) = LOCKS.lock() else {
+        return Arc::default();
+    };
+    locks.retain(|_, lock| lock.strong_count() > 0);
+    if let Some(lock) = locks.get(&key).and_then(Weak::upgrade) {
+        return lock;
+    }
+    let lock = Arc::default();
+    locks.insert(key, Arc::downgrade(&lock));
+    lock
+}
 
 /// A finished download of `id` in `dir`, if there is one.
 pub fn find_cached(dir: &Path, id: &str) -> Option<PathBuf> {
@@ -211,6 +231,8 @@ pub async fn video(id: String) -> Result<PathBuf, String> {
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|error| error.to_string())?;
+    let lock = one_at_a_time(dir.join(&id));
+    let _turn = lock.lock().await;
     if let Some(path) = find_cached(&dir, &id) {
         return Ok(path);
     }
@@ -288,6 +310,8 @@ async fn audio_into(
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|error| error.to_string())?;
+    let lock = one_at_a_time(dir.join(&id));
+    let _turn = lock.lock().await;
     if let Some(path) = find_cached(&dir, &id) {
         return Ok(path);
     }
@@ -348,6 +372,17 @@ pub async fn bytes(url: String) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_song_downloads_one_at_a_time() {
+        let first = one_at_a_time(PathBuf::from("/cache/high/aaaaaaaaaaa"));
+        let again = one_at_a_time(PathBuf::from("/cache/high/aaaaaaaaaaa"));
+        let other = one_at_a_time(PathBuf::from("/cache/high/bbbbbbbbbbb"));
+        assert!(Arc::ptr_eq(&first, &again));
+        assert!(!Arc::ptr_eq(&first, &other));
+        let _turn = first.try_lock().expect("free");
+        assert!(again.try_lock().is_err(), "the second one waits");
+    }
 
     #[test]
     fn asks_yt_dlp_for_audio_only() {
