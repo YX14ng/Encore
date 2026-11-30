@@ -47,11 +47,12 @@ pub use windows::{Pipe, open};
 
 #[cfg(windows)]
 mod windows {
+    use std::cell::Cell;
     use std::fs::File;
     use std::io::{Read, Write};
     use std::os::windows::io::AsRawHandle;
     use std::sync::Arc;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use windows_sys::Win32::System::Pipes::PeekNamedPipe;
 
@@ -59,12 +60,18 @@ mod windows {
     const POLL: Duration = Duration::from_millis(50);
 
     /// One of Discord's named pipes, shared by the thread that writes and the one that reads.
-    pub struct Pipe(Arc<File>);
+    pub struct Pipe(Arc<File>, Cell<Option<Duration>>);
 
     impl Pipe {
         /// Another handle on the same connection, for the reading thread.
         pub fn try_clone(&self) -> std::io::Result<Self> {
-            Ok(Self(Arc::clone(&self.0)))
+            Ok(Self(Arc::clone(&self.0), Cell::new(None)))
+        }
+
+        /// How long a read may wait for Discord; `None` waits as long as it takes.
+        pub fn set_read_timeout(&self, timeout: Option<Duration>) -> std::io::Result<()> {
+            self.1.set(timeout);
+            Ok(())
         }
     }
 
@@ -75,6 +82,7 @@ mod windows {
             if buf.is_empty() {
                 return Ok(0);
             }
+            let started = Instant::now();
             loop {
                 let mut available = 0u32;
                 // SAFETY: the handle is the open pipe; only the byte count is asked for.
@@ -94,6 +102,16 @@ mod windows {
                 if available > 0 {
                     let wanted = buf.len().min(available as usize);
                     return (&*self.0).read(&mut buf[..wanted]);
+                }
+                if self
+                    .1
+                    .get()
+                    .is_some_and(|timeout| started.elapsed() >= timeout)
+                {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::TimedOut,
+                        "Discord did not answer",
+                    ));
                 }
                 std::thread::sleep(POLL);
             }
@@ -120,7 +138,7 @@ mod windows {
                     .open(format!(r"\\.\pipe\discord-ipc-{index}"))
                     .ok()
             })
-            .map(|file| Pipe(Arc::new(file)))
+            .map(|file| Pipe(Arc::new(file), Cell::new(None)))
             .ok_or_else(super::not_open)
     }
 }

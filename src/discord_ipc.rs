@@ -6,6 +6,7 @@
 use std::borrow::Cow;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use rust_i18n::t;
 use serde_json::{Value, json};
@@ -20,21 +21,33 @@ pub const HANDSHAKE: u32 = 0;
 pub const FRAME: u32 = 1;
 pub const CLOSE: u32 = 2;
 
+/// How long Discord may take to answer the hello; a Discord that hangs must not hold the
+/// presence thread forever.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Connects to the first Discord socket that answers and says hello as `client_id`.
 pub fn connect(client_id: &str) -> std::io::Result<Pipe> {
     let mut stream = discord_pipe::open()?;
+    handshake(&mut stream, client_id, HANDSHAKE_TIMEOUT)?;
+    Ok(stream)
+}
+
+/// Says hello as `client_id` and waits up to `timeout` for Discord's READY. Afterwards reads
+/// wait as long as it takes (the reading thread waits for events).
+fn handshake(stream: &mut Pipe, client_id: &str, timeout: Duration) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(timeout))?;
     write_frame(
-        &mut stream,
+        stream,
         HANDSHAKE,
         &json!({ "v": 1, "client_id": client_id }),
     )?;
-    let (opcode, ready) = read_frame(&mut stream)?;
+    let (opcode, ready) = read_frame(stream)?;
     if opcode != FRAME || ready.get("evt").and_then(Value::as_str) != Some("READY") {
         return Err(std::io::Error::other(format!(
             "Discord refused the handshake: {ready}"
         )));
     }
-    Ok(stream)
+    stream.set_read_timeout(None)
 }
 
 /// Sends one frame.
@@ -120,6 +133,26 @@ pub fn event(payload: &Value) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_discord_that_never_answers_the_hello_is_given_up_on() {
+        let (mut ours, _silent) = Pipe::pair().expect("socket pair");
+        let started = std::time::Instant::now();
+        let result = handshake(&mut ours, "1", Duration::from_millis(200));
+        assert!(result.is_err());
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn after_the_hello_reads_wait_for_events() {
+        let (mut ours, mut discord) = Pipe::pair().expect("socket pair");
+        let ready = json!({ "cmd": "DISPATCH", "evt": "READY" });
+        write_frame(&mut discord, FRAME, &ready).expect("ready");
+        handshake(&mut ours, "1", Duration::from_millis(200)).expect("handshake");
+        assert_eq!(ours.read_timeout().expect("timeout"), None);
+    }
 
     #[test]
     fn frames_go_through() {
