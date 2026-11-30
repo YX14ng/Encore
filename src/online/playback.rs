@@ -34,6 +34,21 @@ pub enum Ready {
 /// How long a song may take to download before Play starts its download again.
 const STALLED: std::time::Duration = std::time::Duration::from_secs(20);
 
+/// How long mpv may stay idle after being handed a file before the file counts as one it
+/// cannot open. Opening a local file takes milliseconds; the margin is for a busy disk.
+const NOT_OPENED_AFTER: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// Whether mpv gave up on the file it was handed `opening_since`: it is idle and never said
+/// where it was in the file.
+fn not_opened(
+    opening_since: Option<std::time::Instant>,
+    idle: bool,
+    now: std::time::Instant,
+) -> bool {
+    idle && opening_since
+        .is_some_and(|since| now.saturating_duration_since(since) >= NOT_OPENED_AFTER)
+}
+
 impl Online {
     /// The top result's Play button: plays the song, or opens and plays the collection.
     /// Returns `true` if a collection is being opened, so the app can show it.
@@ -340,7 +355,7 @@ impl Online {
         self.playing_file = self.next_file.take().map(|(_, song)| song.path);
         self.queue.set_playing(next);
         playback_log::note(format!("went on into #{next}"));
-        self.heard = false;
+        self.opening();
         let track = self.queue.get(next)?.clone();
         Some((track, self.prefetch_next()))
     }
@@ -382,7 +397,7 @@ impl Online {
         self.next_file = None;
         self.queued = None;
         self.queue.set_playing(next);
-        self.heard = false;
+        self.opening();
         Some((track, self.prefetch_next()))
     }
 
@@ -436,6 +451,7 @@ impl Online {
         playback_log::note(format!("play {id} (#{index})"));
         self.loading = Some(id.clone());
         self.loading_started = Some((index, std::time::Instant::now()));
+        self.held = false;
         // The song playing now must not go on into the queued one while this one downloads,
         // nor keep playing under the new song's name.
         self.forget_queued();
@@ -473,6 +489,9 @@ impl Online {
                 .as_mut()
                 .ok_or_else(|| t!("online.mpv_not_started").into_owned())?;
             mixer.play(&song)?;
+            if self.held {
+                mixer.set_paused(true);
+            }
             Ok(song.path)
         });
         match started {
@@ -492,10 +511,35 @@ impl Online {
         }
 
         self.queue.set_playing(index);
-        self.heard = false;
+        self.opening();
         match self.queue.get(index).cloned() {
             Some(track) => Ready::Started(track, self.prefetch_next()),
             None => Ready::Ignored,
+        }
+    }
+
+    /// Whether the song that is starting waits paused (pause was pressed while it downloaded).
+    pub fn held(&self) -> bool {
+        self.held
+    }
+
+    /// The current song was handed to mpv: until mpv reports a position, idle means opening.
+    fn opening(&mut self) {
+        self.heard = false;
+        self.opening_since = Some(std::time::Instant::now());
+    }
+
+    /// Stops on song `index` after songs failed in a row: nothing of the song before it stays
+    /// loaded, so Play tries `index` again instead of resuming the old song.
+    pub fn stop_at(&mut self, index: usize) {
+        self.queue.set_playing(index);
+        self.forget_queued();
+        self.next_file = None;
+        self.playing_file = None;
+        self.heard = false;
+        self.opening_since = None;
+        if let Some(mixer) = &mut self.mixer {
+            mixer.stop();
         }
     }
 
@@ -555,9 +599,11 @@ impl Online {
 
     /// Pauses or resumes the audio.
     pub fn set_paused(&mut self, paused: bool) {
-        // While a new song downloads, the old one stays paused; the new one starts by itself.
-        if !paused && self.loading.is_some() {
-            playback_log::note(format!("play ignored: loading {:?}", self.loading));
+        // While a new song downloads, the old one stays paused; the new one starts by itself,
+        // paused if pause was pressed meanwhile.
+        if self.loading.is_some() {
+            playback_log::note(format!("paused {paused} while loading {:?}", self.loading));
+            self.held = paused;
             return;
         }
         if let Some(mixer) = &mut self.mixer {
@@ -590,7 +636,17 @@ impl Online {
         }
         if let Some(position) = mixer.position() {
             self.heard = true;
+            self.opening_since = None;
             return Poll::Position(position as u32);
+        }
+        if not_opened(
+            self.opening_since,
+            mixer.is_idle(),
+            std::time::Instant::now(),
+        ) {
+            playback_log::note("mpv could not open the file");
+            self.opening_since = None;
+            return Poll::NotOpened;
         }
         if self.heard && mixer.is_idle() {
             playback_log::note("finished");
@@ -735,5 +791,28 @@ mod tests {
     fn play_just_resumes_when_nothing_is_stuck() {
         let mut online = Online::new(&AudioSettings::default());
         assert!(online.restart_if_stuck(std::time::Instant::now()).is_none());
+    }
+
+    #[test]
+    fn pausing_while_a_song_downloads_starts_it_paused() {
+        let mut online = Online::new(&AudioSettings::default());
+        let _ = online.play_queue(vec![track("a"), track("b")], 0);
+        online.set_paused(true);
+        assert!(online.held());
+        online.set_paused(false);
+        assert!(!online.held(), "play pressed again before it came");
+        online.set_paused(true);
+        let _ = online.play(1);
+        assert!(!online.held(), "picking a song plays it");
+    }
+
+    #[test]
+    fn a_file_mpv_never_opened_counts_as_failed() {
+        let since = std::time::Instant::now();
+        let later = since + NOT_OPENED_AFTER;
+        assert!(not_opened(Some(since), true, later));
+        assert!(!not_opened(Some(since), true, since), "still opening");
+        assert!(!not_opened(Some(since), false, later), "it is loaded");
+        assert!(!not_opened(None, true, later), "it played and ended");
     }
 }

@@ -115,6 +115,7 @@ impl App {
                             self.skip_offtopic();
                         }
                         Poll::Finished => return self.song_finished(),
+                        Poll::NotOpened => return self.song_not_opened(),
                         Poll::Waiting => {}
                     }
                 } else if self.samples {

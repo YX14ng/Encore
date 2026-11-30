@@ -120,6 +120,13 @@ impl Mixer {
         self.fade.is_some()
     }
 
+    /// Stops and unloads both decks.
+    pub fn stop(&mut self) {
+        self.fade = None;
+        self.deck().stop();
+        self.other().stop();
+    }
+
     /// Pauses or resumes. Pausing in the middle of a crossfade finishes it.
     pub fn set_paused(&mut self, paused: bool) {
         if paused {

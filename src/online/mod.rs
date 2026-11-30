@@ -32,6 +32,8 @@ pub enum Poll {
     Finished,
     /// Nothing to report yet (still opening the file).
     Waiting,
+    /// mpv gave up on the file without playing it (it went idle with no position).
+    NotOpened,
 }
 
 /// The online half of the app.
@@ -71,6 +73,10 @@ pub struct Online {
     next_file: Option<(String, SongFile)>,
     /// Whether mpv reported a position for the current song; until then idle means "opening".
     heard: bool,
+    /// When the current song was handed to mpv, until mpv reports a position for it.
+    opening_since: Option<std::time::Instant>,
+    /// Pause was pressed while the song to play was downloading: it starts paused.
+    held: bool,
     error: Option<String>,
     /// The repeat mode, which decides the song that comes next.
     repeat: Repeat,
@@ -125,6 +131,8 @@ impl Online {
             loading_started: None,
             next_file: None,
             heard: false,
+            opening_since: None,
+            held: false,
             error: None,
             repeat: settings.repeat,
             queued: None,

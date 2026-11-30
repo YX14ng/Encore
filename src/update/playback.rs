@@ -29,6 +29,10 @@ impl App {
             crate::online::Ready::Started(track, prefetch) => {
                 self.failed_in_a_row = 0;
                 let started = self.song_started(track);
+                // Pause was pressed while it downloaded: it waits, paused, to be played.
+                if self.online.held() {
+                    self.playback.is_playing = false;
+                }
                 Task::batch([prefetch, started])
             }
             crate::online::Ready::Failed {
@@ -49,13 +53,47 @@ impl App {
             .flatten();
         let Some(next) = next else {
             self.failed_in_a_row = 0;
-            self.playback.is_playing = false;
+            self.stop_on_failed(index);
             let reason = error.lines().next().unwrap_or(error);
             return self
                 .show_toast(t!("online.song_failed", title = title, error = reason).into_owned());
         };
         let toast = self.show_toast(t!("online.song_skipped", title = title).into_owned());
         Task::batch([toast, self.online.play(next)])
+    }
+
+    /// mpv could not open the playing song's file: it fails like a song that did not download.
+    pub(super) fn song_not_opened(&mut self) -> Task<Message> {
+        let Some(track) = self.online.playing_track().cloned() else {
+            return Task::none();
+        };
+        let Some(index) = self.online.playing_index() else {
+            return Task::none();
+        };
+        self.song_failed(index, &track.title, &t!("online.not_opened"))
+    }
+
+    /// Stops on song `index`, which failed, and shows it stopped: Play tries it again, rather
+    /// than resuming the song from before the failures under the wrong place in the queue.
+    fn stop_on_failed(&mut self, index: usize) {
+        self.online.stop_at(index);
+        if let Some(track) = self.online.playing_track().cloned() {
+            let cover = track
+                .cover_url
+                .as_deref()
+                .and_then(|url| self.online.playing_cover(url));
+            self.now_playing = Song::from_search(&track, cover);
+            self.audio_format = None;
+            self.lyrics = Lyrics::Idle;
+            self.romanized = None;
+            self.forget_translation();
+            self.skip_segments = None;
+            self.playback = Playback {
+                elapsed: 0,
+                duration: track.duration,
+                is_playing: false,
+            };
+        }
     }
 
     /// Shows the song mpv went on into with no gap, once it does.
@@ -387,5 +425,12 @@ mod tests {
             "three in a row: no connection or yt-dlp broken, so it stops"
         );
         assert_eq!(app.failed_in_a_row, 0, "counting starts over");
+        assert_eq!(
+            app.online.playing_track().map(|track| track.id.as_str()),
+            third.as_deref(),
+            "it stops on the last song that failed"
+        );
+        assert_eq!(Some(app.now_playing.title.as_str()), third.as_deref());
+        assert!(!app.playback.is_playing);
     }
 }
