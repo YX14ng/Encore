@@ -91,6 +91,21 @@ pub enum Status {
     Failed(String),
 }
 
+/// What happens with Last.fm.
+#[derive(Debug, Clone)]
+pub enum Event {
+    /// Connect button: sign in to Last.fm.
+    Connect,
+    /// The sign-in finished, with the session or why not.
+    Connected(Result<lastfm::Session, String>),
+    /// Disconnect button.
+    Disconnect,
+    /// Last.fm answered the "now playing" notice.
+    Answered(Result<(), ApiError>),
+    /// Last.fm answered a batch of listens.
+    Scrobbled(Result<(), ApiError>),
+}
+
 /// The Last.fm connection, the song being listened to and the listens not sent yet.
 pub struct LastFm {
     credentials: Option<Credentials>,
@@ -130,13 +145,26 @@ impl LastFm {
         }
     }
 
+    pub fn event(&mut self, event: Event) -> Task<Message> {
+        match event {
+            Event::Connect => return self.connect(),
+            Event::Connected(result) => return self.connected(result),
+            Event::Disconnect => self.disconnect(),
+            Event::Answered(result) => self.answered(result),
+            Event::Scrobbled(result) => return self.scrobbled(result),
+        }
+        Task::none()
+    }
+
     /// Starts the sign-in: opens the approval page and waits for the user.
     pub fn connect(&mut self) -> Task<Message> {
         let Some(credentials) = self.credentials.clone() else {
             return Task::none();
         };
         self.status = Status::Connecting;
-        Task::perform(lastfm::connect(credentials), Message::LastFmConnected)
+        Task::perform(lastfm::connect(credentials), |result| {
+            Message::LastFm(Event::Connected(result))
+        })
     }
 
     /// Keeps the session once the user approved Encore and sends what was waiting.
@@ -175,7 +203,7 @@ impl LastFm {
         };
         Task::perform(
             lastfm::update_now_playing(credentials, key, playing),
-            Message::LastFmAnswered,
+            |result| Message::LastFm(Event::Answered(result)),
         )
     }
 
@@ -219,10 +247,9 @@ impl LastFm {
             .cloned()
             .collect();
         self.sending = batch.len();
-        Task::perform(
-            lastfm::scrobble(credentials, key, batch),
-            Message::Scrobbled,
-        )
+        Task::perform(lastfm::scrobble(credentials, key, batch), |result| {
+            Message::LastFm(Event::Scrobbled(result))
+        })
     }
 
     /// A batch was sent (or not). Sent and refused listens leave the queue; listens that failed
@@ -301,7 +328,7 @@ impl LastFm {
                 .push(library::note(t!("scrobbler.connect_note")))
                 .push(library::accent_button(
                     t!("scrobbler.connect"),
-                    Message::LastFmConnect,
+                    Message::LastFm(Event::Connect),
                 )),
             Status::Connecting => content.push(library::note(t!("scrobbler.approve"))),
             Status::Connected(session) => content
@@ -311,13 +338,13 @@ impl LastFm {
                 )))
                 .push(library::accent_button(
                     t!("scrobbler.disconnect"),
-                    Message::LastFmDisconnect,
+                    Message::LastFm(Event::Disconnect),
                 )),
             Status::Failed(error) => content
                 .push(text(t!("scrobbler.connect_failed", error = error)).color(theme::accent()))
                 .push(library::accent_button(
                     t!("scrobbler.connect"),
-                    Message::LastFmConnect,
+                    Message::LastFm(Event::Connect),
                 )),
         };
 

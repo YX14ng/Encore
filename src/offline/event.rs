@@ -1,0 +1,32 @@
+//! What happens with the downloads, as messages to the app.
+
+use std::path::PathBuf;
+
+use crate::youtube::Collection;
+
+/// A step of a download, or something the user did with the downloads.
+#[derive(Debug, Clone)]
+pub enum Event {
+    /// Download button on a collection.
+    Download(Collection),
+    /// The whole song list of the collection on screen came (or did not), for its download.
+    ListReady(Collection, Result<Collection, String>),
+    /// A song of the download in progress finished, with its file, or failed.
+    TrackDone(Result<PathBuf, String>),
+    /// Settings: choose the folder the downloads are kept in.
+    PickFolder,
+    /// The folder chosen, if one was.
+    FolderPicked(Option<PathBuf>),
+    /// Settings: keep the downloads in Encore's own folder again.
+    UseDefaultFolder,
+    /// The downloads were moved to the folder (`None`: the default one), or could not be.
+    FolderMoved(Option<PathBuf>, Result<(), String>),
+    /// Remove button on a downloaded collection.
+    Remove(String),
+    /// The song list of a downloaded playlist as YouTube Music has it now.
+    Checked(String, Result<Collection, String>),
+    /// Update button on a downloaded playlist that changed.
+    Update(String),
+    /// Opens a downloaded collection from the downloads shelf.
+    Open(String),
+}

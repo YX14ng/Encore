@@ -240,9 +240,13 @@ pub(crate) fn download_button<'a>(
         State::Downloaded | State::Incomplete { .. } | State::Outdated(_) => true,
     }
     .then_some(move || match state {
-        State::Downloaded => Message::RemoveDownload(collection.id.clone()),
-        State::Outdated(_) => Message::UpdateDownload(collection.id.clone()),
-        _ => Message::DownloadCollection(collection.clone()),
+        State::Downloaded => {
+            Message::Downloads(crate::offline::Event::Remove(collection.id.clone()))
+        }
+        State::Outdated(_) => {
+            Message::Downloads(crate::offline::Event::Update(collection.id.clone()))
+        }
+        _ => Message::Downloads(crate::offline::Event::Download(collection.clone())),
     });
 
     pressable(

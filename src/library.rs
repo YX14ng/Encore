@@ -465,7 +465,10 @@ pub fn shelf_view<'a>(
         Account::Checking | Account::SigningIn | Account::Waiting => note(t!("library.loading")),
         Account::SignedOut | Account::Failed(_) => column![
             note(t!("library.signed_out")),
-            accent_button(t!("library.sign_in"), Message::OpenAccount),
+            accent_button(
+                t!("library.sign_in"),
+                Message::Account(crate::account::Event::Open)
+            ),
         ]
         .spacing(12)
         .into(),
@@ -532,7 +535,10 @@ pub fn account_view<'a>(
             for line in session {
                 content = content.push(note(line));
             }
-            content = content.push(accent_button(t!("library.sign_out"), Message::SignOut));
+            content = content.push(accent_button(
+                t!("library.sign_out"),
+                Message::Account(crate::account::Event::SignOut),
+            ));
         }
         Account::Checking | Account::SigningIn => {
             content = content.push(note(t!("library.signing_in")));
@@ -547,7 +553,7 @@ pub fn account_view<'a>(
             }
             let browsers = BROWSERS.iter().map(|&(browser, name)| {
                 button(text(name).size(14))
-                    .on_press(Message::SignInWith(browser))
+                    .on_press(Message::Account(crate::account::Event::SignInWith(browser)))
                     .padding([8, 18])
                     .style(|_, status| {
                         let mut style = theme::flat_button(status, false);
@@ -558,17 +564,25 @@ pub fn account_view<'a>(
             });
             content = content
                 .push(note(t!("library.sign_in_window_note")))
-                .push(accent_button(t!("library.sign_in"), Message::SignInWindow))
+                .push(accent_button(
+                    t!("library.sign_in"),
+                    Message::Account(crate::account::Event::OpenWindow),
+                ))
                 .push(note(t!("library.browser_note")))
                 .push(Row::with_children(browsers).spacing(8))
                 .push(note(t!("library.cookies_note")))
                 .push(
                     iced::widget::row![
                         text_input("~/Downloads/cookies.txt", cookie_path)
-                            .on_input(Message::CookiePathChanged)
-                            .on_submit(Message::ImportCookies)
+                            .on_input(|path| Message::Account(
+                                crate::account::Event::CookiePathChanged(path)
+                            ))
+                            .on_submit(Message::Account(crate::account::Event::ImportCookies))
                             .padding([8, 12]),
-                        accent_button(t!("library.import"), Message::ImportCookies),
+                        accent_button(
+                            t!("library.import"),
+                            Message::Account(crate::account::Event::ImportCookies)
+                        ),
                     ]
                     .spacing(8),
                 );

@@ -7,6 +7,7 @@ mod downloads;
 pub(crate) mod lyric_scroll;
 mod places;
 mod playback;
+mod signing;
 
 use iced::{Task, window};
 use rust_i18n::t;
@@ -15,13 +16,9 @@ use crate::library::Account;
 use crate::media_keys::MediaKey;
 use crate::online::Poll;
 use crate::queue::Repeat;
-use crate::sidebar::NavItem;
 use crate::volume;
 
-use crate::{
-    App, Message, Screen, account, audio_settings, discord, i18n, library, mini_player, session,
-    sign_in_window, themes,
-};
+use crate::{App, Message, Screen, audio_settings, discord, i18n, mini_player, session, themes};
 
 impl App {
     /// Applies one message to the state and returns the work it starts (downloads, requests),
@@ -317,131 +314,13 @@ impl App {
                     _ => self.fetch_shelf_images(),
                 };
             }
-            Message::OpenAccount => return self.select(NavItem::Account),
-            Message::SignInWith(browser) => {
-                let Some(client) = self.online.client() else {
-                    return Task::none();
-                };
-                self.account = Account::SigningIn;
-                self.signing_in_from_window(false);
-                return Task::perform(
-                    library::sign_in_with_browser(client, browser),
-                    Message::SignedIn,
-                );
-            }
-            Message::SignInWindow => {
-                self.account = Account::Waiting;
-                return Task::perform(sign_in_window::sign_in(), Message::SignInWindowClosed);
-            }
-            Message::SignInWindowClosed(Err(error)) => self.account = Account::Failed(error),
+            Message::Account(event) => return self.account_event(event),
             #[cfg(windows)]
             Message::MainWindowFound(handle) => {
                 self.media =
                     crate::media_keys::MediaKeys::start(Some(handle as *mut std::ffi::c_void));
             }
-            Message::SignInWindowClosed(Ok(cookie)) => {
-                let Some(client) = self.online.client() else {
-                    return Task::none();
-                };
-                crate::notes::session("signed in with the window");
-                // Loading the library takes a few seconds; say so as soon as the window is gone.
-                self.account = Account::SigningIn;
-                self.signing_in_from_window(true);
-                return Task::perform(
-                    library::sign_in_with_cookie(client, cookie),
-                    Message::SignedIn,
-                );
-            }
-            Message::CookiePathChanged(path) => self.cookie_path = path,
-            Message::ImportCookies => {
-                let Some(client) = self.online.client() else {
-                    return Task::none();
-                };
-                self.account = Account::SigningIn;
-                self.signing_in_from_window(false);
-                let cookies = account::read_from_file(&self.cookie_path);
-                return Task::perform(library::sign_in(client, cookies), Message::SignedIn);
-            }
-            Message::SignedIn(result) => {
-                if result.is_err() {
-                    return self.library_loaded(result);
-                }
-                let from_window = self.signed_in_from_window();
-                self.session_log.signed_in(session::now(), from_window);
-                self.session_log.save();
-                self.session_expired = false;
-                let renew = self.start_renewal();
-                return Task::batch([self.library_loaded(result), renew]);
-            }
-            Message::Restored(Ok(data)) => {
-                self.session_log.working(session::now());
-                self.session_log.save();
-                self.session_expired = false;
-                let renew = self.start_renewal();
-                return Task::batch([self.library_loaded(Ok(data)), renew]);
-            }
-            Message::Restored(Err(library::RestoreError::Expired)) => {
-                return self.session_rejected();
-            }
-            Message::SilentSignIn(run, result) => return self.silent_sign_in_done(run, result),
-            Message::Restored(Err(library::RestoreError::NoSession)) => {
-                self.account = Account::SignedOut;
-                library::clear_cache();
-            }
-            Message::Restored(Err(library::RestoreError::Failed(_))) => {
-                // Probably offline: keep showing the saved library if there is one.
-                if !matches!(self.account, Account::SignedIn(_)) {
-                    self.account = Account::SignedOut;
-                }
-                // The session still needs renewing once the network is back; renewing tries
-                // again by itself while it is not.
-                return self.start_renewal();
-            }
-            Message::SignOut => {
-                self.stop_renewal();
-                crate::notes::session("signed out");
-                crate::sign_in_window::forget_profile();
-                self.session_log.signed_out();
-                self.session_log.save();
-                self.session_expired = false;
-                self.account = Account::SignedOut;
-                library::clear_cache();
-                if let Some(client) = self.online.client() {
-                    return Task::perform(library::sign_out(client), |()| Message::SignedOut);
-                }
-            }
-            Message::SignedOut => {}
-            Message::DownloadCollection(collection) => return self.download_collection(collection),
-            Message::DownloadListReady(shown, whole) => {
-                // The whole list, under the id and looks of the collection on screen.
-                let mut collection = shown;
-                if let Ok(whole) = whole
-                    && whole.tracks.len() >= collection.tracks.len()
-                {
-                    collection.tracks = whole.tracks;
-                }
-                let task = self.offline.start(collection);
-                return self.save_offline_covers(task);
-            }
-            Message::PickDownloadFolder => return downloads::pick_folder(),
-            Message::DownloadFolderPicked(Some(folder)) => {
-                return self.move_downloads(Some(folder));
-            }
-            Message::DownloadFolderPicked(None) => {}
-            Message::UseDefaultDownloadFolder => return self.move_downloads(None),
-            Message::DownloadFolderMoved(folder, result) => self.downloads_moved(folder, result),
-            Message::OfflineTrackDone(result) => {
-                let task = self.offline.track_done(result);
-                return self.save_offline_covers(task);
-            }
-            Message::RemoveDownload(id) => self.offline.remove(&id),
-            Message::DownloadChecked(id, Ok(fresh)) => self.offline.checked(&id, fresh.tracks),
-            // Nothing is known; the button stays as it was.
-            Message::DownloadChecked(_, Err(_)) => {}
-            Message::UpdateDownload(id) => {
-                let task = self.offline.update(&id);
-                return self.save_offline_covers(task);
-            }
+            Message::Downloads(event) => return self.downloads_event(event),
             Message::LyricsLoaded(id, lyrics) => {
                 if self
                     .online
@@ -468,11 +347,7 @@ impl App {
             }
             Message::ToggleImmersive => return self.set_immersive(!self.immersive),
             Message::ExitImmersive => return self.set_immersive(false),
-            Message::LastFmConnect => return self.lastfm.connect(),
-            Message::LastFmConnected(result) => return self.lastfm.connected(result),
-            Message::LastFmDisconnect => self.lastfm.disconnect(),
-            Message::LastFmAnswered(result) => self.lastfm.answered(result),
-            Message::Scrobbled(result) => return self.lastfm.scrobbled(result),
+            Message::LastFm(event) => return self.lastfm.event(event),
             Message::Previous => return self.previous(),
             Message::LyricsScrolled(lines) => self.lyrics_scrolled(lines),
             Message::LyricLine(index) => self.lyric_clicked(index),
@@ -573,13 +448,6 @@ impl App {
                 self.sound.settings.output = device;
                 self.sound.devices = self.online.audio_devices();
                 self.apply_audio();
-            }
-            Message::OpenOffline(id) => {
-                if let Some(collection) = self.offline.get(&id).cloned() {
-                    self.go_to(Screen::Collection);
-                    let check = self.check_download(&downloads::tile_of(&collection));
-                    return Task::batch([self.online.show_collection(collection), check]);
-                }
             }
         }
         Task::none()

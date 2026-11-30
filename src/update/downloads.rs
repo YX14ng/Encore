@@ -6,9 +6,53 @@ use std::path::PathBuf;
 use iced::Task;
 use rust_i18n::t;
 
-use crate::offline::{self, FolderStatus, Offline};
+use crate::offline::{self, Event, FolderStatus, Offline};
 use crate::youtube::{self, Collection, Tile};
 use crate::{App, Message, download};
+
+impl App {
+    pub(super) fn downloads_event(&mut self, event: Event) -> Task<Message> {
+        match event {
+            Event::Download(collection) => return self.download_collection(collection),
+            Event::ListReady(shown, whole) => {
+                // The whole list, under the id and looks of the collection on screen.
+                let mut collection = shown;
+                if let Ok(whole) = whole
+                    && whole.tracks.len() >= collection.tracks.len()
+                {
+                    collection.tracks = whole.tracks;
+                }
+                let task = self.offline.start(collection);
+                return self.save_offline_covers(task);
+            }
+            Event::PickFolder => return pick_folder(),
+            Event::FolderPicked(Some(folder)) => return self.move_downloads(Some(folder)),
+            Event::FolderPicked(None) => {}
+            Event::UseDefaultFolder => return self.move_downloads(None),
+            Event::FolderMoved(folder, result) => self.downloads_moved(folder, result),
+            Event::TrackDone(result) => {
+                let task = self.offline.track_done(result);
+                return self.save_offline_covers(task);
+            }
+            Event::Remove(id) => self.offline.remove(&id),
+            Event::Checked(id, Ok(fresh)) => self.offline.checked(&id, fresh.tracks),
+            // Nothing is known; the button stays as it was.
+            Event::Checked(_, Err(_)) => {}
+            Event::Update(id) => {
+                let task = self.offline.update(&id);
+                return self.save_offline_covers(task);
+            }
+            Event::Open(id) => {
+                if let Some(collection) = self.offline.get(&id).cloned() {
+                    self.go_to(crate::Screen::Collection);
+                    let check = self.check_download(&tile_of(&collection));
+                    return Task::batch([self.online.show_collection(collection), check]);
+                }
+            }
+        }
+        Task::none()
+    }
+}
 
 /// Asks the user for a folder to keep the downloads in.
 pub(super) fn pick_folder() -> Task<Message> {
@@ -21,7 +65,7 @@ pub(super) fn pick_folder() -> Task<Message> {
                 .await
                 .map(|folder| folder.path().to_path_buf())
         },
-        Message::DownloadFolderPicked,
+        |folder| Message::Downloads(Event::FolderPicked(folder)),
     )
 }
 
@@ -53,7 +97,7 @@ impl App {
         self.offline.prepare(&collection.id);
         let tile = tile_of(&collection);
         Task::perform(youtube::open_whole(client, tile), move |whole| {
-            Message::DownloadListReady(collection.clone(), whole)
+            Message::Downloads(Event::ListReady(collection.clone(), whole))
         })
     }
 
@@ -68,7 +112,7 @@ impl App {
         };
         let id = tile.id.clone();
         Task::perform(youtube::open_whole(client, tile.clone()), move |fresh| {
-            Message::DownloadChecked(id.clone(), fresh)
+            Message::Downloads(Event::Checked(id.clone(), fresh))
         })
     }
 
@@ -93,7 +137,7 @@ impl App {
             error: None,
         };
         Task::perform(offline::move_downloads(from, to), move |result| {
-            Message::DownloadFolderMoved(folder.clone(), result)
+            Message::Downloads(Event::FolderMoved(folder.clone(), result))
         })
     }
 

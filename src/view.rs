@@ -316,7 +316,7 @@ impl App {
             return None;
         }
         let again = button(text(rust_i18n::t!("session.sign_in_again")).size(13))
-            .on_press(Message::SignInWindow)
+            .on_press(Message::Account(crate::account::Event::OpenWindow))
             .padding([6, 14])
             .style(|_, status| {
                 let mut style = theme::flat_button(status, false);

@@ -512,7 +512,7 @@ pub fn offline_grid<'a>(collections: &'a [Collection], shared: Shared<'a>) -> El
             &collection.title,
             t!("search.song_count", count = collection.tracks.len()).into_owned(),
             collection.kind == TileKind::Artist,
-            Message::OpenOffline(collection.id.clone()),
+            Message::Downloads(crate::offline::Event::Open(collection.id.clone())),
             shared,
         )
     }))

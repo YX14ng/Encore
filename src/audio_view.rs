@@ -198,14 +198,14 @@ fn download_folder<'a>(settings: &AudioSettings, folder: &'a FolderStatus) -> El
     let mut buttons = row![chip(
         t!("audio.download_folder_change"),
         false,
-        Message::PickDownloadFolder
+        Message::Downloads(crate::offline::Event::PickFolder)
     )]
     .spacing(8);
     if settings.download_folder.is_some() {
         buttons = buttons.push(chip(
             t!("audio.download_folder_default"),
             false,
-            Message::UseDefaultDownloadFolder,
+            Message::Downloads(crate::offline::Event::UseDefaultFolder),
         ));
     }
     let status = if folder.moving {

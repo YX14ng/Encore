@@ -15,6 +15,32 @@ use rust_i18n::t;
 /// A video that has been on YouTube since 2005; yt-dlp needs some URL to run against.
 const PROBE_URL: &str = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
 
+/// Signing in and out.
+#[derive(Debug, Clone)]
+pub enum Event {
+    /// Opens the account screen.
+    Open,
+    /// Opens the sign-in window.
+    OpenWindow,
+    /// The sign-in window closed: the session's cookies, or why there are none.
+    WindowClosed(Result<String, String>),
+    /// A sign-in with no window, started by renewal run `.0`, ended: the new session, or why
+    /// not.
+    SilentSignIn(u64, Result<String, crate::sign_in_window::Silent>),
+    /// Signs in with the cookies of a browser.
+    SignInWith(Browser),
+    /// The cookies.txt path typed on the account screen.
+    CookiePathChanged(String),
+    /// Signs in with the cookies.txt file typed.
+    ImportCookies,
+    /// A sign-in finished: the library, or why not.
+    SignedIn(Result<crate::library::LibraryData, String>),
+    /// The saved session was tried at start.
+    Restored(Result<crate::library::LibraryData, crate::library::RestoreError>),
+    SignOut,
+    SignedOut,
+}
+
 /// The browsers Encore can read a YouTube session from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Browser {

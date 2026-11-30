@@ -68,7 +68,10 @@ pub fn view<'a>(
         Sections::SignedOut { checking: false } => content.push(
             column![
                 crate::library::note(t!("library.signed_out")),
-                crate::library::accent_button(t!("library.sign_in"), Message::OpenAccount),
+                crate::library::accent_button(
+                    t!("library.sign_in"),
+                    Message::Account(crate::account::Event::Open)
+                ),
             ]
             .spacing(12)
             .padding([12, 32]),

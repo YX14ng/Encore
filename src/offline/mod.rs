@@ -15,9 +15,11 @@ use crate::download;
 use crate::youtube::Collection;
 
 mod changes;
+mod event;
 mod folder;
 
 pub use changes::Changes;
+pub use event::Event;
 pub use folder::move_downloads;
 
 /// The downloads folder setting: whether the downloads are being moved, and the last error.
@@ -262,7 +264,9 @@ impl Offline {
                 if let Some(job) = &mut self.job {
                     job.in_flight = Some(song.clone());
                 }
-                return Task::perform(download::keep_offline(song), Message::OfflineTrackDone);
+                return Task::perform(download::keep_offline(song), |result| {
+                    Message::Downloads(Event::TrackDone(result))
+                });
             }
             // Every song was tried: the next collection in line, if any.
             self.finish_job();

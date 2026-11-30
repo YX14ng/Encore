@@ -85,9 +85,8 @@ use iced::time::Instant;
 use iced::widget::image;
 use iced::{Task, Theme};
 
-use account::Browser;
 use clock::Playback;
-use library::{Account, LibraryData, Shelf};
+use library::{Account, Shelf};
 use lyrics::Lyrics;
 use mock::{Card, Playlist, Track};
 use offline::Offline;
@@ -342,54 +341,18 @@ enum Message {
     SongPlaceFound(Result<Tile, String>),
     /// An artist's name under the song playing was clicked.
     GoToArtist(String),
-    OpenAccount,
-    SignInWindow,
-    /// The sign-in window closed: the session's cookies, or why there are none.
-    SignInWindowClosed(Result<String, String>),
-    /// Signing in again with no window finished: the new session, or why not.
-    /// A sign-in with no window, started by renewal run `.0`, ended.
-    SilentSignIn(u64, Result<String, sign_in_window::Silent>),
     /// The main window's handle, for the Windows media controls.
     #[cfg(windows)]
     MainWindowFound(u64),
-    SignInWith(Browser),
-    CookiePathChanged(String),
-    ImportCookies,
-    SignedIn(Result<LibraryData, String>),
-    Restored(Result<LibraryData, library::RestoreError>),
-    SignOut,
-    SignedOut,
+    Account(account::Event),
     Renewal(renewal::Event),
-    DownloadCollection(Collection),
-    /// The whole song list of a collection to download (every page of a playlist), or why it
-    /// could not be fetched; the collection as shown goes with it.
-    DownloadListReady(Collection, Result<Collection, String>),
-    OfflineTrackDone(Result<std::path::PathBuf, String>),
-    /// Settings → Audio: choose where downloads are kept.
-    PickDownloadFolder,
-    /// The folder picked, or `None` if the dialog was closed.
-    DownloadFolderPicked(Option<std::path::PathBuf>),
-    /// Back to Encore's own downloads folder.
-    UseDefaultDownloadFolder,
-    /// The downloads were moved to the folder (`None` is the default one), or why not.
-    DownloadFolderMoved(Option<std::path::PathBuf>, Result<(), String>),
-    RemoveDownload(String),
-    /// The whole song list of downloaded playlist `id` as YouTube Music has it now, to see
-    /// whether it changed.
-    DownloadChecked(String, Result<Collection, String>),
-    /// Update pressed on a downloaded playlist that changed.
-    UpdateDownload(String),
-    OpenOffline(String),
+    Downloads(offline::Event),
     LyricsLoaded(String, Lyrics),
     TranslationLoaded(lyrics_translation::Translation),
     ToggleImmersive,
     ExitImmersive,
     MediaKey(media_keys::MediaKey),
-    LastFmConnect,
-    LastFmConnected(Result<lastfm::Session, String>),
-    LastFmDisconnect,
-    LastFmAnswered(Result<(), lastfm::ApiError>),
-    Scrobbled(Result<(), lastfm::ApiError>),
+    LastFm(scrobbler::Event),
     Previous,
     /// The lyrics were scrolled by hand, this many lines down (up when negative).
     LyricsScrolled(f32),
@@ -448,7 +411,9 @@ impl App {
                 if !matches!(app.account, Account::SignedIn(_)) {
                     app.account = Account::Checking;
                 }
-                Task::perform(library::restore(client), Message::Restored)
+                Task::perform(library::restore(client), |result| {
+                    Message::Account(account::Event::Restored(result))
+                })
             }
             None => Task::none(),
         };

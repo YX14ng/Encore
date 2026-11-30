@@ -123,7 +123,7 @@ impl App {
         crate::notes::session("signing in again with no window");
         let run = self.renewal.run;
         Task::perform(crate::sign_in_window::sign_in_silently(), move |result| {
-            Message::SilentSignIn(run, result)
+            Message::Account(crate::account::Event::SilentSignIn(run, result))
         })
     }
 
@@ -149,7 +149,7 @@ impl App {
                 self.signing_in_from_window(true);
                 Task::perform(
                     crate::library::sign_in_with_cookie(client, cookie),
-                    Message::SignedIn,
+                    |result| Message::Account(crate::account::Event::SignedIn(result)),
                 )
             }
             Err(why) => {
