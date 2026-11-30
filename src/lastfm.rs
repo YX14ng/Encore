@@ -151,7 +151,7 @@ async fn call(
     params.push(("api_sig".to_string(), api_sig));
     params.push(("format".to_string(), "json".to_string()));
 
-    let response = reqwest::Client::new()
+    let response = crate::http::client()
         .post(API_URL)
         .form(&params)
         .timeout(Duration::from_secs(20))

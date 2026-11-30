@@ -97,6 +97,24 @@ pub fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     options.open(path)?.write_all(contents)
 }
 
+/// Encore's own program, to start it again or run its sign-in window. Once a package update
+/// replaces it while it runs, Linux names the running file "…/encore (deleted)"; the new one is
+/// at the same path without that.
+pub fn own_exe() -> std::io::Result<PathBuf> {
+    live_path(std::env::current_exe()?)
+}
+
+fn live_path(exe: PathBuf) -> std::io::Result<PathBuf> {
+    if cfg!(target_os = "linux")
+        && let Some(live) = exe
+            .to_str()
+            .and_then(|path| path.strip_suffix(" (deleted)"))
+    {
+        return Ok(PathBuf::from(live));
+    }
+    Ok(exe)
+}
+
 /// One of the programs Encore runs, ready to be given arguments.
 pub fn command(program: &str) -> tokio::process::Command {
     let command = tokio::process::Command::new(program_path(program));
@@ -176,6 +194,19 @@ pub fn open_url(url: &str) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_replaced_program_is_started_from_its_path() {
+        let replaced = PathBuf::from("/usr/bin/encore (deleted)");
+        let expected = if cfg!(target_os = "linux") {
+            "/usr/bin/encore"
+        } else {
+            "/usr/bin/encore (deleted)"
+        };
+        assert_eq!(live_path(replaced).expect("path"), PathBuf::from(expected));
+        let running = PathBuf::from("/usr/bin/encore");
+        assert_eq!(live_path(running.clone()).expect("path"), running);
+    }
 
     #[test]
     fn encore_has_a_folder_of_each_kind() {

@@ -26,7 +26,7 @@ pub async fn fetch(video_id: String) -> Result<Vec<Segment>, String> {
 
 /// Every video whose hash starts like `prefix`, as SponsorBlock answers.
 async fn fetch_bucket(prefix: &str) -> Result<Value, String> {
-    let response = reqwest::Client::new()
+    let response = crate::http::client()
         .get(format!("{API_URL}/{prefix}"))
         .query(&[("categories", CATEGORIES)])
         .header(

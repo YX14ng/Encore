@@ -22,6 +22,7 @@ mod discord_pipe;
 mod download;
 mod explore;
 mod home;
+mod http;
 mod i18n;
 mod immersive;
 mod lastfm;

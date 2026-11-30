@@ -142,6 +142,13 @@ impl App {
     pub(crate) fn update_event(&mut self, event: Event) -> Task<Message> {
         let updater = &mut self.updater;
         match event {
+            // Checking again while installing would drop the install's result and offer the
+            // same version a second time.
+            Event::Check { .. }
+                if matches!(updater.phase, Phase::Installing(_) | Phase::Installed(_)) =>
+            {
+                Task::none()
+            }
             Event::Check { asked } => {
                 updater.phase = Phase::Checking;
                 updater.hidden = false;
@@ -149,6 +156,7 @@ impl App {
                     Message::Update(Event::Checked { asked, result })
                 })
             }
+            Event::Checked { .. } if !matches!(updater.phase, Phase::Checking) => Task::none(),
             Event::Checked { asked, result } => {
                 updater.phase = match result {
                     Ok((release, kind)) => offer(release, kind, asked, &updater.settings),

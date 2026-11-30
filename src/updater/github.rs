@@ -13,12 +13,14 @@ pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 pub struct Version(pub u32, pub u32, pub u32);
 
 impl Version {
-    /// `0.5.1` or `v0.5.1`.
+    /// `0.5.1` or `v0.5.1`; a pre-release (`0.6.0-dev`) counts as its version.
     pub fn parse(text: &str) -> Option<Self> {
-        let mut parts = text.trim().trim_start_matches('v').split('.');
+        let text = text.trim().trim_start_matches('v');
+        let numbers = text.split(['-', '+']).next().unwrap_or(text);
+        let mut parts = numbers.split('.');
         let mut next = || parts.next()?.parse().ok();
         let version = Version(next()?, next()?, next()?);
-        Some(version)
+        parts.next().is_none().then_some(version)
     }
 
     pub fn current() -> Self {
@@ -102,7 +104,7 @@ pub fn parse(json: &str) -> Result<Release, String> {
 
 /// The latest release on GitHub.
 pub async fn latest() -> Result<Release, String> {
-    let response = reqwest::Client::new()
+    let response = crate::http::client()
         .get(LATEST)
         // GitHub asks every client to say who it is; nothing about the user goes with it.
         .header(reqwest::header::USER_AGENT, format!("Encore/{CURRENT}"))
@@ -125,6 +127,9 @@ mod tests {
         assert!(Version::parse("0.10.0") > Version::parse("0.9.9"));
         assert!(Version::parse("1.0.0") > Version::parse("0.99.0"));
         assert_eq!(Version::parse("v0.5"), None);
+        assert_eq!(Version::parse("0.5.1.2"), None);
+        assert_eq!(Version::parse("0.10.0-dev"), Some(Version(0, 10, 0)));
+        assert_eq!(Version::parse("1.2.3+build.4"), Some(Version(1, 2, 3)));
         assert_eq!(Version(0, 5, 1).to_string(), "0.5.1");
     }
 

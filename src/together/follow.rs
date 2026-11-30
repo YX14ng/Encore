@@ -255,7 +255,7 @@ impl App {
 /// This computer's address on the internet, as a public echo service sees it. The request
 /// carries nothing about the user.
 async fn public_address() -> Result<String, String> {
-    let text = reqwest::Client::new()
+    let text = crate::http::client()
         .get("https://api.ipify.org")
         .timeout(std::time::Duration::from_secs(10))
         .send()

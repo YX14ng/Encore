@@ -80,7 +80,7 @@ pub enum Silent {
 
 /// Gets a new YouTube session with no window, from the Google sign-in the profile keeps.
 pub async fn sign_in_silently() -> Result<String, Silent> {
-    let encore = std::env::current_exe().map_err(|error| Silent::Failed(error.to_string()))?;
+    let encore = crate::platform::own_exe().map_err(|error| Silent::Failed(error.to_string()))?;
     let child = tokio::process::Command::new(encore)
         .args([FLAG, SILENT_FLAG])
         .stdin(Stdio::null())
@@ -109,7 +109,7 @@ pub fn run() -> i32 {
 /// Opens the sign-in window and waits until the user signed in or closed it. Returns the
 /// YouTube cookies as a `Cookie` header line.
 pub async fn sign_in() -> Result<String, String> {
-    let encore = std::env::current_exe()
+    let encore = crate::platform::own_exe()
         .map_err(|error| t!("sign_in_window.no_program", error = error).into_owned())?;
     let output = tokio::process::Command::new(encore)
         .arg(FLAG)

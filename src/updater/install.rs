@@ -50,7 +50,7 @@ pub fn asset_for(release: &Release, kind: Kind) -> Option<&Asset> {
 
 /// How this Encore was installed.
 pub async fn detect() -> Kind {
-    let Ok(exe) = std::env::current_exe().and_then(std::fs::canonicalize) else {
+    let Ok(exe) = crate::platform::own_exe().and_then(std::fs::canonicalize) else {
         return Kind::Manual;
     };
     detect_at(&exe).await
@@ -114,11 +114,13 @@ async fn download(asset: &Asset) -> Result<PathBuf, String> {
         .clone()
         .ok_or_else(|| t!("update.no_checksum").into_owned())?;
     let dir = crate::platform::cache_dir().join("updates");
+    // What an earlier update left (the Windows installer, a download cut short) goes first.
+    let _ = tokio::fs::remove_dir_all(&dir).await;
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|error| error.to_string())?;
     let path = dir.join(&asset.name);
-    let mut response = reqwest::Client::new()
+    let mut response = crate::http::client()
         .get(&asset.url)
         .header(reqwest::header::USER_AGENT, format!("Encore/{CURRENT}"))
         .send()
@@ -152,15 +154,17 @@ fn hex(bytes: &[u8]) -> String {
 fn command_for(file: &Path, kind: Kind) -> Option<(&'static str, Vec<String>)> {
     let file = file.to_string_lossy().into_owned();
     let (manager, args): (&str, Vec<&str>) = match kind {
-        Kind::Arch => ("pacman", vec!["-U", "--noconfirm"]),
-        Kind::Deb => ("apt-get", vec!["install", "-y"]),
-        Kind::Rpm => ("dnf", vec!["install", "-y"]),
+        // Full paths: pkexec looks a bare name up on the user's PATH, where any program of
+        // theirs could stand in for the package manager and get root.
+        Kind::Arch => ("/usr/bin/pacman", vec!["-U", "--noconfirm"]),
+        Kind::Deb => ("/usr/bin/apt-get", vec!["install", "-y"]),
+        Kind::Rpm => ("/usr/bin/dnf", vec!["install", "-y"]),
         Kind::WindowsSetup | Kind::Manual => return None,
     };
     let mut all = vec![manager.to_string()];
     all.extend(args.into_iter().map(str::to_string));
     all.push(file);
-    Some(("pkexec", all))
+    Some(("/usr/bin/pkexec", all))
 }
 
 async fn run_installer(file: &Path, kind: Kind) -> Result<Outcome, String> {
@@ -194,7 +198,7 @@ async fn run_installer(file: &Path, kind: Kind) -> Result<Outcome, String> {
 
 /// Starts the newly installed Encore; the running one then closes.
 pub fn restart() -> std::io::Result<()> {
-    std::process::Command::new(std::env::current_exe()?)
+    std::process::Command::new(crate::platform::own_exe()?)
         .spawn()
         .map(|_| ())
 }
@@ -247,9 +251,15 @@ mod tests {
     fn packages_install_through_pkexec() {
         let file = Path::new("/tmp/e.pkg.tar.zst");
         let (program, args) = command_for(file, Kind::Arch).expect("arch");
-        assert_eq!(program, "pkexec");
-        assert_eq!(args, ["pacman", "-U", "--noconfirm", "/tmp/e.pkg.tar.zst"]);
-        assert_eq!(command_for(file, Kind::Deb).expect("deb").1[0], "apt-get");
+        assert_eq!(program, "/usr/bin/pkexec");
+        assert_eq!(
+            args,
+            ["/usr/bin/pacman", "-U", "--noconfirm", "/tmp/e.pkg.tar.zst"]
+        );
+        assert_eq!(
+            command_for(file, Kind::Deb).expect("deb").1[0],
+            "/usr/bin/apt-get"
+        );
         assert!(command_for(file, Kind::Manual).is_none());
     }
 

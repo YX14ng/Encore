@@ -89,7 +89,7 @@ pub(crate) async fn app_browse(mut request: Value, version: &str, hl: &str) -> O
         "androidSdkVersion": 30,
         "hl": hl,
     } });
-    reqwest::Client::new()
+    crate::http::client()
         .post(BROWSE_URL)
         .json(&request)
         .send()

@@ -313,6 +313,9 @@ async fn audio_into(
         .ok_or_else(|| t!("download.file_not_reported").into_owned())
 }
 
+/// The largest small file: covers are a few hundred KiB.
+const MAX_SMALL_FILE: usize = 16 * 1024 * 1024;
+
 /// Downloads a small file, such as a cover image.
 ///
 /// Images are kept here once downloaded, so they show at once on the next start.
@@ -322,11 +325,13 @@ pub async fn bytes(url: String) -> Result<Vec<u8>, String> {
         return Ok(bytes);
     }
 
-    let response = reqwest::get(&url)
+    let response = crate::http::client()
+        .get(&url)
+        .send()
         .await
         .and_then(reqwest::Response::error_for_status)
         .map_err(|error| error.to_string())?;
-    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    let bytes = crate::http::bytes_up_to(response, MAX_SMALL_FILE).await?;
 
     // A failed write only means the image is downloaded again next time.
     if let Some(dir) = cached.parent()
@@ -334,7 +339,7 @@ pub async fn bytes(url: String) -> Result<Vec<u8>, String> {
     {
         let _ = tokio::fs::write(&cached, &bytes).await;
     }
-    Ok(bytes.to_vec())
+    Ok(bytes)
 }
 
 #[cfg(test)]
