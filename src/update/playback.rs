@@ -59,7 +59,11 @@ impl App {
                 .show_toast(t!("online.song_failed", title = title, error = reason).into_owned());
         };
         let toast = self.show_toast(t!("online.song_skipped", title = title).into_owned());
-        Task::batch([toast, self.online.play(next)])
+        // A pause pressed while the failed song downloaded holds the one that replaces it.
+        let held = self.online.held();
+        let play = self.online.play(next);
+        self.online.hold(held);
+        Task::batch([toast, play])
     }
 
     /// mpv could not open the playing song's file: it fails like a song that did not download.
@@ -432,5 +436,30 @@ mod tests {
         );
         assert_eq!(Some(app.now_playing.title.as_str()), third.as_deref());
         assert!(!app.playback.is_playing);
+    }
+
+    #[test]
+    fn a_pause_holds_the_song_that_replaces_a_failed_one() {
+        let mut app = App::starting(false);
+        let tracks: Vec<SearchTrack> = ["a", "b"]
+            .iter()
+            .map(|id| SearchTrack {
+                id: (*id).to_string(),
+                title: (*id).to_string(),
+                artist: String::new(),
+                album: String::new(),
+                duration: 200,
+                cover_url: None,
+                entry: None,
+            })
+            .collect();
+        let _ = app.online.play_queue(tracks, 0);
+        app.online.set_paused(true);
+        let _ = app.start_online(0, Err("gone".to_string()));
+        assert!(
+            app.online.loading_track().is_some(),
+            "the next one downloads"
+        );
+        assert!(app.online.held(), "and stays paused once it comes");
     }
 }

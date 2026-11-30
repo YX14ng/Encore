@@ -523,6 +523,11 @@ impl Online {
         self.held
     }
 
+    /// Makes the song downloading start paused, or not.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
+    }
+
     /// The current song was handed to mpv: until mpv reports a position, idle means opening.
     fn opening(&mut self) {
         self.heard = false;
