@@ -1,6 +1,7 @@
 //! Short records of what Encore did, kept in the cache so a problem can be traced afterwards:
 //! `playback.log` (songs asked for, downloaded, started, finished) and `session.log` (renewing
-//! the YouTube session, signing in again). They hold times, song ids and errors, never cookies.
+//! the YouTube session, signing in again), `files.log` (settings files that could not be read).
+//! They hold times, song ids and errors, never cookies.
 //! Past 256 KB a record starts over, keeping the previous one as `<name>.old`.
 
 use std::io::Write;

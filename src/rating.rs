@@ -71,10 +71,7 @@ impl Disliked {
     }
 
     fn read(path: &Path) -> Self {
-        let ids = std::fs::read_to_string(path)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default();
+        let ids = crate::store::load(path).unwrap_or_default();
         Self(ids)
     }
 
@@ -88,12 +85,7 @@ impl Disliked {
     }
 
     fn write(&self, path: &Path) {
-        if let Some(dir) = path.parent()
-            && std::fs::create_dir_all(dir).is_ok()
-            && let Ok(json) = serde_json::to_string_pretty(&self.0)
-        {
-            let _ = std::fs::write(path, json);
-        }
+        let _ = crate::store::save(path, &self.0);
     }
 
     pub fn contains(&self, id: &str) -> bool {

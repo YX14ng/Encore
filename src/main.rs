@@ -65,6 +65,7 @@ mod song;
 mod song_menu;
 mod song_order;
 mod sponsorblock;
+mod store;
 mod theme;
 mod themes;
 mod together;

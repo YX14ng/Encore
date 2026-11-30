@@ -195,9 +195,7 @@ impl Default for AudioSettings {
 impl AudioSettings {
     /// Reads the saved settings; missing or broken files give the defaults.
     pub fn load() -> Self {
-        std::fs::read_to_string(path())
-            .ok()
-            .and_then(|json| serde_json::from_str::<Self>(&json).ok())
+        crate::store::load::<Self>(&path())
             .unwrap_or_default()
             .clamped()
     }
@@ -208,13 +206,7 @@ impl AudioSettings {
         if cfg!(test) {
             return;
         }
-        let path = path();
-        if let Some(dir) = path.parent()
-            && std::fs::create_dir_all(dir).is_ok()
-            && let Ok(json) = serde_json::to_string_pretty(self)
-        {
-            let _ = std::fs::write(path, json);
-        }
+        let _ = crate::store::save(&path(), self);
     }
 
     /// The volume mpv should play at: 0 while muted.

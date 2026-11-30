@@ -40,10 +40,7 @@ impl Default for Settings {
 
 impl Settings {
     fn load() -> Self {
-        std::fs::read_to_string(config_dir().join("together.json"))
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default()
+        crate::store::load(&config_dir().join("together.json")).unwrap_or_default()
     }
 
     /// Saves the settings. A failed write only means they are not remembered next time.
@@ -52,12 +49,7 @@ impl Settings {
         if cfg!(test) {
             return;
         }
-        let dir = config_dir();
-        if std::fs::create_dir_all(&dir).is_ok()
-            && let Ok(json) = serde_json::to_string_pretty(self)
-        {
-            let _ = std::fs::write(dir.join("together.json"), json);
-        }
+        let _ = crate::store::save(&config_dir().join("together.json"), self);
     }
 }
 

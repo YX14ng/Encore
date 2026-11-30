@@ -48,7 +48,7 @@ pub async fn fetch(
         && std::fs::create_dir_all(dir).is_ok()
         && let Ok(json) = serde_json::to_string(&lines)
     {
-        let _ = std::fs::write(&cached, json);
+        let _ = crate::store::write_atomic(&cached, json.as_bytes());
     }
     Some(lines)
 }

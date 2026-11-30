@@ -333,7 +333,7 @@ impl Offline {
     pub fn save_image(&self, url: &str, bytes: &[u8]) {
         if std::fs::create_dir_all(images_dir()).is_ok() {
             // A cover that fails to save only means a gray square offline.
-            let _ = std::fs::write(images_dir().join(image_file_name(url)), bytes);
+            let _ = crate::store::write_atomic(&images_dir().join(image_file_name(url)), bytes);
         }
     }
 }
@@ -374,18 +374,11 @@ fn pending_path() -> PathBuf {
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Option<T> {
-    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+    crate::store::load(path)
 }
 
 fn write_json<T: serde::Serialize>(path: &std::path::Path, value: &T) -> Result<(), String> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
-    }
-    let json = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
-    // Written next to the old file and renamed over it, so a crash never leaves half a file.
-    let partial = path.with_extension("json.part");
-    std::fs::write(&partial, json).map_err(|error| error.to_string())?;
-    std::fs::rename(&partial, path).map_err(|error| error.to_string())
+    crate::store::save(path, value)
 }
 
 fn save(collections: &[Collection]) -> Result<(), String> {

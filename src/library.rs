@@ -381,8 +381,7 @@ fn cache_path() -> std::path::PathBuf {
 
 /// The library saved by the last session, shown at startup while it reloads.
 pub fn load_cache() -> Option<LibraryData> {
-    let json = std::fs::read_to_string(cache_path()).ok()?;
-    serde_json::from_str(&json).ok()
+    crate::store::load(&cache_path())
 }
 
 /// Saves the library for the next start. It holds the history, so it goes in the private
@@ -395,10 +394,8 @@ pub fn save_cache(data: &LibraryData) {
     if account::private_dir(&account::data_dir()).is_err() {
         return;
     }
-    if let Ok(json) = serde_json::to_string(data) {
-        // Without the cache the next start just loads from the network.
-        let _ = std::fs::write(cache_path(), json);
-    }
+    // Without the cache the next start just loads from the network.
+    let _ = crate::store::save_private(&cache_path(), data);
 }
 
 /// Forgets the saved library (after signing out).

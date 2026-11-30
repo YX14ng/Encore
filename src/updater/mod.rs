@@ -43,10 +43,7 @@ impl Settings {
         if cfg!(test) {
             return Self::default();
         }
-        std::fs::read_to_string(path())
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default()
+        crate::store::load(&path()).unwrap_or_default()
     }
 
     fn save(&self) {
@@ -54,13 +51,7 @@ impl Settings {
         if cfg!(test) {
             return;
         }
-        if let Ok(json) = serde_json::to_string_pretty(self) {
-            let path = path();
-            if let Some(dir) = path.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            let _ = std::fs::write(path, json);
-        }
+        let _ = crate::store::save(&path(), self);
     }
 }
 

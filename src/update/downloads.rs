@@ -40,7 +40,10 @@ impl App {
     /// Download pressed: every page of a playlist is fetched first, so a long one downloads
     /// whole even when only its first songs had loaded on screen.
     pub(super) fn download_collection(&mut self, collection: Collection) -> Task<Message> {
-        if self.offline.state(&collection.id) != offline::State::NotDownloaded {
+        // While the downloads move, a new one would write its list into the old folder.
+        if self.offline.state(&collection.id) != offline::State::NotDownloaded
+            || self.download_folder.moving
+        {
             return Task::none();
         }
         let Some(client) = self.online.client() else {

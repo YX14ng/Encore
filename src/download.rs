@@ -12,7 +12,7 @@ use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
 /// Audio formats yt-dlp may leave in the cache, in order of preference.
-const AUDIO_EXTENSIONS: [&str; 4] = ["webm", "opus", "m4a", "mp4"];
+pub(crate) const AUDIO_EXTENSIONS: [&str; 4] = ["webm", "opus", "m4a", "mp4"];
 
 /// The picture of a music video: up to 720p, preferring VP9 in WebM, without sound (the song
 /// plays from its own file).
@@ -267,8 +267,11 @@ pub async fn keep_offline(id: String) -> Result<PathBuf, String> {
             .file_name()
             .ok_or_else(|| t!("download.bad_cache_name").into_owned())?;
         let target = offline.join(name);
-        tokio::fs::copy(&cached, &target)
+        // Whole or not at all: a song cut short by a full disk would count as downloaded.
+        let (from, to) = (cached.clone(), target.clone());
+        tokio::task::spawn_blocking(move || crate::store::copy_atomic(&from, &to))
             .await
+            .map_err(|error| error.to_string())?
             .map_err(|error| error.to_string())?;
         return Ok(target);
     }
@@ -337,7 +340,7 @@ pub async fn bytes(url: String) -> Result<Vec<u8>, String> {
     if let Some(dir) = cached.parent()
         && tokio::fs::create_dir_all(dir).await.is_ok()
     {
-        let _ = tokio::fs::write(&cached, &bytes).await;
+        let _ = crate::store::write_atomic(&cached, &bytes);
     }
     Ok(bytes)
 }

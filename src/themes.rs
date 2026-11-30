@@ -137,10 +137,7 @@ impl Default for Appearance {
 impl Appearance {
     /// Reads the saved choices; a missing or broken file gives the defaults.
     pub fn load() -> Self {
-        std::fs::read_to_string(config_dir().join("appearance.json"))
-            .ok()
-            .and_then(|json| serde_json::from_str::<Self>(&json).ok())
-            .unwrap_or_default()
+        crate::store::load(&config_dir().join("appearance.json")).unwrap_or_default()
     }
 
     /// Saves the choices. A failed write only means they are not remembered next time.
@@ -149,12 +146,7 @@ impl Appearance {
         if cfg!(test) {
             return;
         }
-        let dir = config_dir();
-        if std::fs::create_dir_all(&dir).is_ok()
-            && let Ok(json) = serde_json::to_string_pretty(self)
-        {
-            let _ = std::fs::write(dir.join("appearance.json"), json);
-        }
+        let _ = crate::store::save(&config_dir().join("appearance.json"), self);
     }
 
     /// The palette these choices give among `themes`, with the cover's color if the accent

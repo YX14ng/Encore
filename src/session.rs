@@ -35,10 +35,7 @@ impl SessionLog {
     }
 
     fn read(path: &Path) -> Self {
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default()
+        crate::store::load(path).unwrap_or_default()
     }
 
     /// Saves the log. A failed write only means the times are not remembered next start.
@@ -49,13 +46,8 @@ impl SessionLog {
     }
 
     fn write(&self, path: &Path) {
-        if let Some(dir) = path.parent()
-            && std::fs::create_dir_all(dir).is_ok()
-            && let Ok(json) = serde_json::to_string_pretty(self)
-        {
-            // Without the file the next start only forgets the times.
-            let _ = std::fs::write(path, json);
-        }
+        // Without the file the next start only forgets the times.
+        let _ = crate::store::save(path, self);
     }
 
     /// A new session started (the user signed in) at `now`; `renewable` when it came from the

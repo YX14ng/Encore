@@ -43,7 +43,7 @@ pub async fn fetch(track: SearchTrack, rp: Option<RustyPipe>) -> Lyrics {
         && std::fs::create_dir_all(dir).is_ok()
         && let Ok(json) = serde_json::to_string(&lyrics)
     {
-        let _ = std::fs::write(&cached, json);
+        let _ = crate::store::write_atomic(&cached, json.as_bytes());
     }
     lyrics
 }

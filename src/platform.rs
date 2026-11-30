@@ -83,7 +83,7 @@ pub fn private_dir(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Writes `contents` to a new file at `path` that only the user can read.
+/// Writes `contents` to a file at `path` that only the user can read, whole or not at all.
 pub fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
 
@@ -94,7 +94,15 @@ pub fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    options.open(path)?.write_all(contents)
+    let partial = crate::store::partial_path(path);
+    let result = options
+        .open(&partial)
+        .and_then(|mut file| file.write_all(contents))
+        .and_then(|()| std::fs::rename(&partial, path));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&partial);
+    }
+    result
 }
 
 /// Encore's own program, to start it again or run its sign-in window. Once a package update

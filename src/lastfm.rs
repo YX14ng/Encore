@@ -301,8 +301,7 @@ fn dir() -> PathBuf {
 
 /// Reads a JSON file from the Last.fm folder.
 pub fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Option<T> {
-    let json = std::fs::read_to_string(dir().join(name)).ok()?;
-    serde_json::from_str::<T>(&json).ok()
+    crate::store::load(&dir().join(name))
 }
 
 /// Writes a JSON file to the Last.fm folder, readable only by the user.
@@ -313,9 +312,7 @@ pub fn save<T: Serialize>(name: &str, value: &T) -> Result<(), String> {
     }
     let dir = dir();
     account::private_dir(&dir)?;
-    let json = serde_json::to_string(value).map_err(|error| error.to_string())?;
-    crate::platform::write_private(&dir.join(name), json.as_bytes())
-        .map_err(|error| error.to_string())
+    crate::store::save_private(&dir.join(name), value)
 }
 
 /// Deletes a file from the Last.fm folder; a missing file is fine.
