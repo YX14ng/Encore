@@ -21,6 +21,7 @@ mod discord_ipc;
 mod discord_pipe;
 mod download;
 mod explore;
+mod gpu;
 mod home;
 mod http;
 mod i18n;
@@ -100,6 +101,7 @@ fn main() -> iced::Result {
     if std::env::args().nth(1).as_deref() == Some(sign_in_window::FLAG) {
         std::process::exit(sign_in_window::run());
     }
+    gpu::prefer_vulkan();
     iced::application(App::boot, App::update, App::view)
         .title("Encore")
         .subscription(App::subscription)
