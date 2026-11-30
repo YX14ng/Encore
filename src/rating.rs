@@ -276,7 +276,7 @@ mod tests {
     /// the account, so run it only with the user's go-ahead:
     /// `cargo test -- --ignored dislikes_and_takes_it_back`.
     #[tokio::test]
-    #[ignore = "changes the signed-in account"]
+    #[ignore = "changes the signed-in account; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn dislikes_and_takes_it_back() {
         let rp = crate::youtube::client().expect("client");
         // Rick Astley's "Never Gonna Give You Up", the song.

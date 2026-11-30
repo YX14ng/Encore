@@ -277,7 +277,7 @@ mod tests {
     /// the id the playlist shows (as the ✕ does) and deletes the playlist:
     /// `cargo test -- --ignored edits_a_real_playlist`.
     #[tokio::test]
-    #[ignore = "changes the signed-in YouTube Music account"]
+    #[ignore = "changes the signed-in YouTube Music account; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn edits_a_real_playlist() {
         let rp = crate::youtube::client().expect("client");
         let id = create(

@@ -229,7 +229,7 @@ mod tests {
     /// speed, then fades into a second one, all without sound:
     /// `cargo test -- --ignored mixes_real_songs`.
     #[test]
-    #[ignore = "needs libmpv and two songs in the cache"]
+    #[ignore = "needs libmpv and two songs in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     fn mixes_real_songs() {
         let songs = cached_songs();
         assert_eq!(songs.len(), 2, "needs two cached songs");

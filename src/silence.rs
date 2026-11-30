@@ -228,7 +228,7 @@ Input #0, matroska,webm, from 'song.webm':
 
     /// Finds the silence in the songs of the cache: `cargo test -- --ignored finds_silence`.
     #[tokio::test]
-    #[ignore = "needs ffmpeg and songs in the cache"]
+    #[ignore = "needs ffmpeg and songs in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn finds_silence() {
         let songs: Vec<_> = std::fs::read_dir(download::cache_dir().join("audio"))
             .expect("cache dir")

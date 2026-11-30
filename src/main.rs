@@ -588,7 +588,12 @@ impl App {
             offline: Offline::load(),
             immersive: false,
             // Windows ties the media controls to the window, which does not exist yet.
-            media: media_keys::MediaKeys::start(None),
+            // Tests stay off the desktop's media controls.
+            media: if cfg!(test) {
+                None
+            } else {
+                media_keys::MediaKeys::start(None)
+            },
             discord: discord::Discord::start(),
             lastfm: scrobbler::LastFm::load(),
             audio_settings,

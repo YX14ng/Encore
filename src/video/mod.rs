@@ -407,7 +407,7 @@ mod tests {
     /// Finds the music video of a song with the saved session, reading only:
     /// `cargo test -- --ignored finds_a_songs_video`.
     #[tokio::test]
-    #[ignore = "asks YouTube Music with the saved session"]
+    #[ignore = "asks YouTube Music with the saved session; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn finds_a_songs_video() {
         let rp = crate::youtube::client().expect("client");
         // Rick Astley's "Never Gonna Give You Up", the song, and its music video.

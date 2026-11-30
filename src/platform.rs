@@ -19,7 +19,7 @@ pub fn home_dir() -> Option<PathBuf> {
 /// Data that must survive cache cleaning: `$XDG_DATA_HOME/encore` or `~/.local/share/encore`;
 /// `%APPDATA%\Encore` on Windows.
 pub fn data_dir() -> PathBuf {
-    if cfg!(test) {
+    if sandboxed() {
         return test_root().join("data");
     }
     folder("XDG_DATA_HOME", ".local/share", "APPDATA", None)
@@ -28,7 +28,7 @@ pub fn data_dir() -> PathBuf {
 /// Settings and themes: `$XDG_CONFIG_HOME/encore` or `~/.config/encore`;
 /// `%APPDATA%\Encore\config` on Windows.
 pub fn config_dir() -> PathBuf {
-    if cfg!(test) {
+    if sandboxed() {
         return test_root().join("config");
     }
     folder("XDG_CONFIG_HOME", ".config", "APPDATA", Some("config"))
@@ -37,14 +37,20 @@ pub fn config_dir() -> PathBuf {
 /// What can be downloaded again: `$XDG_CACHE_HOME/encore` or `~/.cache/encore`;
 /// `%LOCALAPPDATA%\Encore\cache` on Windows.
 pub fn cache_dir() -> PathBuf {
-    if cfg!(test) {
+    if sandboxed() {
         return test_root().join("cache");
     }
     folder("XDG_CACHE_HOME", ".cache", "LOCALAPPDATA", Some("cache"))
 }
 
 /// Where tests keep their files instead: a folder of their own in the system's temporary
-/// one, so no test ever reads or changes the user's settings, session or downloads.
+/// one, so no test ever reads or changes the user's settings, session or downloads. The few
+/// ignored tests that need the user's session or cache say so, and run only with
+/// `ENCORE_TEST_REAL_FOLDERS=1`.
+fn sandboxed() -> bool {
+    cfg!(test) && std::env::var_os("ENCORE_TEST_REAL_FOLDERS").is_none()
+}
+
 fn test_root() -> PathBuf {
     std::env::temp_dir().join(format!("encore-test-{}", std::process::id()))
 }

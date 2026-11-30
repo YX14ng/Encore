@@ -276,7 +276,7 @@ mod tests {
     /// and "Episodes for later" (nothing changes on the account):
     /// `cargo test -- --ignored reads_the_library_extras`.
     #[tokio::test]
-    #[ignore = "reads the signed-in user's YouTube Music library"]
+    #[ignore = "reads the signed-in user's YouTube Music library; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn reads_the_library_extras() {
         let rp = youtube::client().expect("client");
         let extras = extras(&rp, 200).await;

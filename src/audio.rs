@@ -320,7 +320,7 @@ mod tests {
     /// Jumps into a cached song without making a sound:
     /// `cargo test -- --ignored seeks_in_a_song`.
     #[test]
-    #[ignore = "needs libmpv and a song in the cache"]
+    #[ignore = "needs libmpv and a song in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     fn seeks_in_a_song() {
         let audio = Audio::muted().expect("mpv");
         audio.play(&cached_song(), &Trim::default()).expect("play");
@@ -340,7 +340,7 @@ mod tests {
     /// Plays the last seconds of a cached song with another one queued and checks mpv goes
     /// into it without stopping in between: `cargo test -- --ignored goes_on_without_a_gap`.
     #[test]
-    #[ignore = "needs libmpv and two songs in the cache"]
+    #[ignore = "needs libmpv and two songs in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     fn goes_on_without_a_gap() {
         let songs: Vec<_> = std::fs::read_dir(crate::download::cache_dir().join("audio"))
             .expect("cache dir")
@@ -399,7 +399,7 @@ mod tests {
     /// Plays two seconds of a cached song with its own start and end, then a queued one that
     /// starts late too: `cargo test -- --ignored plays_only_the_trimmed_part`.
     #[test]
-    #[ignore = "needs libmpv and a song in the cache"]
+    #[ignore = "needs libmpv and a song in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     fn plays_only_the_trimmed_part() {
         let song = cached_song();
         let audio = Audio::muted().expect("mpv");
@@ -454,7 +454,7 @@ mod tests {
     /// Opens the real sound output at volume 0 and plays a cached song for a moment:
     /// `cargo test -- --ignored opens_the_sound_output`.
     #[test]
-    #[ignore = "needs libmpv, a sound server and a song in the cache"]
+    #[ignore = "needs libmpv, a sound server and a song in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     fn opens_the_sound_output() {
         let song = cached_song();
         let audio = Audio::new().expect("mpv");

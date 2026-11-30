@@ -503,7 +503,7 @@ mod tests {
     /// Downloads a song in High with the saved session. It uses the account, so run it only
     /// with the user's go-ahead: `cargo test -- --ignored downloads_high_quality`.
     #[tokio::test]
-    #[ignore = "downloads with the signed-in session"]
+    #[ignore = "downloads with the signed-in session; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn downloads_high_quality() {
         let cookie = crate::youtube::client()
             .expect("client")
@@ -524,7 +524,7 @@ mod tests {
     /// Copies a cached song into the offline folder and removes it again:
     /// `cargo test -- --ignored keeps_a_cached_song_offline`.
     #[tokio::test]
-    #[ignore = "needs a song in the cache"]
+    #[ignore = "needs a song in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn keeps_a_cached_song_offline() {
         let cached = std::fs::read_dir(cache_dir().join("audio"))
             .expect("cache dir")

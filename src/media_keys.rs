@@ -58,8 +58,7 @@ impl MediaKeys {
     /// there is no session bus), or in the media controls of `window` (its handle, `HWND`) on
     /// Windows.
     pub fn start(window: Option<*mut std::ffi::c_void>) -> Option<Self> {
-        // Tests stay off the desktop's media controls.
-        if cfg!(test) || (cfg!(windows) && window.is_none()) {
+        if cfg!(windows) && window.is_none() {
             return None;
         }
         // A name of this process's own: with a shared one, any other process asking for it

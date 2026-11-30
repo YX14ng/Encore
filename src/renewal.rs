@@ -233,7 +233,7 @@ mod tests {
     /// signs Encore out, so run it only with the user's go-ahead:
     /// `cargo test -- --ignored renews_the_real_session`.
     #[tokio::test]
-    #[ignore = "renews the signed-in session"]
+    #[ignore = "renews the signed-in session; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn renews_the_real_session() {
         let rp = crate::youtube::client().expect("client");
         let before = rp.user_auth_cookie_header().expect("a saved session");
