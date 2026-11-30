@@ -62,6 +62,8 @@ async fn from_youtube(rp: &RustyPipe, video_id: &str, language: &str) -> Option<
         return Some(Vec::new());
     };
     let lyrics = app_browse(json!({ "browseId": lyrics_id }), APP_VERSION, language).await?;
+    // "No translation" is kept for good, so only a real answer about the lyrics says it.
+    lyrics.get("contents")?;
     let Some(token) = find(&lyrics, "translationContinuationToken").and_then(Value::as_str) else {
         return Some(Vec::new());
     };

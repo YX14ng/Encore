@@ -32,13 +32,15 @@ pub async fn fetch(track: SearchTrack, rp: Option<RustyPipe>) -> Lyrics {
     }
 
     let found = match rp {
-        Some(rp) => from_youtube(&rp, &track.id).await,
+        Some(rp) => look_up(&rp, &track.id).await,
         None => None,
     };
-    let lyrics = found.unwrap_or(Lyrics::Missing);
+    let (lyrics, sure) = found.unwrap_or((Lyrics::Missing, false));
 
     // Missing lyrics are not cached: a request may have failed, and a later try may find them.
+    // Nor are plain lyrics shown because asking for the synced ones failed.
     if lyrics != Lyrics::Missing
+        && sure
         && let Some(dir) = cached.parent()
         && std::fs::create_dir_all(dir).is_ok()
         && let Ok(json) = serde_json::to_string(&lyrics)
@@ -60,24 +62,34 @@ fn cache_path(video_id: &str) -> PathBuf {
 }
 
 /// The song's synced lyrics, else its plain ones. A song without a Lyrics tab has none.
+#[cfg(test)]
 pub(crate) async fn from_youtube(rp: &RustyPipe, video_id: &str) -> Option<Lyrics> {
-    let q = rp.query();
-    let lyrics_id = q.music_details(video_id).await.ok()?.lyrics_id?;
-    if let Some(lines) = synced(&lyrics_id).await {
-        return Some(Lyrics::Synced(lines));
-    }
-    let lyrics = q.music_lyrics(lyrics_id).await.ok()?;
-    Some(Lyrics::Plain(
-        lyrics.body.lines().map(str::to_string).collect(),
-    ))
+    look_up(rp, video_id).await.map(|(lyrics, _)| lyrics)
 }
 
-/// The synced lines behind `lyrics_id` (an "MPLYt…" id), as the phone app gets them.
-async fn synced(lyrics_id: &str) -> Option<Vec<LyricLine>> {
+/// [`from_youtube`], and whether the answer is sure: plain lyrics found because the synced
+/// ones could not be asked for may turn synced on a later try.
+async fn look_up(rp: &RustyPipe, video_id: &str) -> Option<(Lyrics, bool)> {
+    let q = rp.query();
+    let lyrics_id = q.music_details(video_id).await.ok()?.lyrics_id?;
+    let synced = synced(&lyrics_id).await;
+    if let Some(Some(lines)) = synced {
+        return Some((Lyrics::Synced(lines), true));
+    }
+    let lyrics = q.music_lyrics(lyrics_id).await.ok()?;
+    let plain = Lyrics::Plain(lyrics.body.lines().map(str::to_string).collect());
+    Some((plain, synced.is_some()))
+}
+
+/// The synced lines behind `lyrics_id` (an "MPLYt…" id), as the phone app gets them: `None`
+/// if asking failed, `Some(None)` if the song has none.
+async fn synced(lyrics_id: &str) -> Option<Option<Vec<LyricLine>>> {
     let request = json!({ "browseId": lyrics_id });
     let answer = app_browse(request, APP_VERSION, "en").await?;
+    // An answer without contents is an error in another shape, not a song without lines.
+    answer.get("contents")?;
     let lines = timed_lines(&answer);
-    (!lines.is_empty()).then_some(lines)
+    Some((!lines.is_empty()).then_some(lines))
 }
 
 /// Sends `request` (a `browse` body without its context) as version `version` of the phone
