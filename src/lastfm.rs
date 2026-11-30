@@ -20,6 +20,8 @@ const APPROVAL_TRIES: u32 = 100;
 pub const BATCH_LIMIT: usize = 50;
 
 /// Last.fm error codes Encore reacts to.
+/// "Operation failed: something else went wrong", which the docs say to try again.
+const OPERATION_FAILED: u32 = 8;
 const INVALID_SESSION: u32 = 9;
 const SERVICE_OFFLINE: u32 = 11;
 const TOKEN_NOT_AUTHORIZED: u32 = 14;
@@ -97,7 +99,7 @@ impl ApiError {
             ApiError::Api { code, .. } => {
                 matches!(
                     *code,
-                    SERVICE_OFFLINE | TEMPORARILY_UNAVAILABLE | RATE_LIMITED
+                    OPERATION_FAILED | SERVICE_OFFLINE | TEMPORARILY_UNAVAILABLE | RATE_LIMITED
                 )
             }
         }

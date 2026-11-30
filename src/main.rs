@@ -491,6 +491,8 @@ impl App {
         // Downloads left unfinished when Encore closed go on.
         let downloads = app.offline.resume();
         let update = app.check_for_update_at_start();
+        // Listens kept from a run without network go now, not after the next song.
+        let scrobbles = app.lastfm.flush();
         (
             app,
             Task::batch([
@@ -498,6 +500,7 @@ impl App {
                 restore,
                 downloads,
                 update,
+                scrobbles,
                 main_window_found(),
             ]),
         )

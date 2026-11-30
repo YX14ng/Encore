@@ -97,6 +97,9 @@ pub struct LastFm {
     pending: Vec<Scrobble>,
     /// How many listens from the front of `pending` are on their way.
     sending: usize,
+    /// Last.fm refused a whole batch: listens go one at a time until the queue is empty, so
+    /// only the one it refuses is dropped.
+    one_by_one: bool,
     last_error: Option<String>,
 }
 
@@ -120,6 +123,7 @@ impl LastFm {
             listen: None,
             pending: lastfm::load(PENDING_FILE).unwrap_or_default(),
             sending: 0,
+            one_by_one: false,
             last_error: None,
         }
     }
@@ -182,13 +186,20 @@ impl LastFm {
         else {
             return Task::none();
         };
+        // Last.fm refuses a listen without an artist or a title.
+        if scrobble.artist.is_empty() || scrobble.track.is_empty() {
+            return Task::none();
+        }
         self.pending.push(scrobble);
         self.save_pending();
         self.flush()
     }
 
     /// Sends the oldest waiting listens, unless a batch is already on its way.
-    fn flush(&mut self) -> Task<Message> {
+    pub fn flush(&mut self) -> Task<Message> {
+        if self.pending.is_empty() {
+            self.one_by_one = false;
+        }
         if self.sending > 0 || self.pending.is_empty() {
             return Task::none();
         }
@@ -198,7 +209,11 @@ impl LastFm {
         let batch: Vec<Scrobble> = self
             .pending
             .iter()
-            .take(lastfm::BATCH_LIMIT)
+            .take(if self.one_by_one {
+                1
+            } else {
+                lastfm::BATCH_LIMIT
+            })
             .cloned()
             .collect();
         self.sending = batch.len();
@@ -215,7 +230,11 @@ impl LastFm {
         let keep = result
             .as_ref()
             .is_err_and(|error| error.is_temporary() || error.is_invalid_session());
-        if !keep {
+        // One bad listen makes Last.fm refuse the batch it came in; the others are tried alone.
+        let find_the_bad_one = result.is_err() && !keep && sent > 1;
+        if find_the_bad_one {
+            self.one_by_one = true;
+        } else if !keep {
             self.pending.drain(..sent.min(self.pending.len()));
             self.save_pending();
         }
@@ -224,6 +243,7 @@ impl LastFm {
                 self.last_error = None;
                 self.flush()
             }
+            Err(_) if find_the_bad_one => self.flush(),
             Err(error) => {
                 self.answered(Err(error));
                 Task::none()
@@ -362,6 +382,39 @@ mod tests {
         assert_eq!(listen.advance(150), None);
         assert_eq!(play(&mut listen, 200), None);
         assert_eq!(listen.heard, 50);
+    }
+
+    #[test]
+    fn a_refused_batch_is_tried_one_listen_at_a_time() {
+        let mut lastfm = LastFm::load();
+        let scrobble = Listen::new(&track(200), 0).scrobble;
+        lastfm.pending = vec![scrobble.clone(), scrobble.clone(), scrobble];
+        let refused = || ApiError::Api {
+            code: 6,
+            message: "Invalid parameters".to_string(),
+        };
+        lastfm.sending = 3;
+        let _ = lastfm.scrobbled(Err(refused()));
+        assert_eq!(lastfm.pending.len(), 3, "none dropped for one bad listen");
+        assert!(lastfm.one_by_one);
+        lastfm.sending = 1;
+        let _ = lastfm.scrobbled(Err(refused()));
+        assert_eq!(lastfm.pending.len(), 2, "the refused one alone goes");
+        lastfm.pending.clear();
+        let _ = lastfm.flush();
+        assert!(!lastfm.one_by_one);
+    }
+
+    #[test]
+    fn listens_without_an_artist_are_not_queued() {
+        let mut lastfm = LastFm::load();
+        let mut nameless = track(200);
+        nameless.artist = String::new();
+        lastfm.listen = Some(Listen::new(&nameless, 0));
+        for position in 1..=200 {
+            let _ = lastfm.progress(position);
+        }
+        assert!(lastfm.pending.is_empty());
     }
 
     #[test]
