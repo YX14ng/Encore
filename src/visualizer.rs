@@ -1,9 +1,10 @@
-//! The visualizer: bars that move with the music in the immersive view. When a song starts,
-//! ffmpeg decodes its downloaded file and an FFT measures how loud each band of frequencies is
-//! every frame; the bars then read the frame at mpv's position, so they stay in step through
-//! pauses, seeks and speed changes without listening to the sound card.
+//! The visualizer: bars that move with the music in the immersive view. When a song plays
+//! there, ffmpeg decodes its downloaded file and an FFT measures how loud each band of
+//! frequencies is every frame, as the samples come (a long mix is never whole in memory); the
+//! bars then read the frame at mpv's position, so they stay in step through pauses, seeks and
+//! speed changes without listening to the sound card.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use iced::widget::{Row, container, space};
@@ -124,16 +125,11 @@ impl Visualizer {
     }
 }
 
-/// Decodes `path` to mono samples with ffmpeg and measures its spectrum.
+/// Decodes `path` to mono samples with ffmpeg and measures its spectrum as they come.
 async fn measure(path: PathBuf) -> Result<Spectrum, String> {
-    let samples = decode(&path).await?;
-    tokio::task::spawn_blocking(move || spectrum(&samples))
-        .await
-        .map_err(|error| error.to_string())
-}
+    use tokio::io::AsyncReadExt;
 
-async fn decode(path: &Path) -> Result<Vec<f32>, String> {
-    let output = crate::platform::command("ffmpeg")
+    let mut ffmpeg = crate::platform::command("ffmpeg")
         .args([
             "-hide_banner",
             "-nostats",
@@ -142,79 +138,175 @@ async fn decode(path: &Path) -> Result<Vec<f32>, String> {
             "error",
             "-i",
         ])
-        .arg(path)
+        .arg(&path)
         .args(["-vn", "-ac", "1", "-ar", &SAMPLE_RATE.to_string()])
         .args(["-f", "f32le", "pipe:1"])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
         .kill_on_drop(true)
-        .output()
-        .await
+        .spawn()
         .map_err(|error| format!("could not run ffmpeg: {error}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    let mut stdout = ffmpeg.stdout.take().ok_or("ffmpeg gave no output")?;
+    let mut stderr = ffmpeg.stderr.take().ok_or("ffmpeg gave no errors")?;
+    let errors = tokio::spawn(async move {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text).await;
+        text
+    });
+
+    let mut analyzer = Analyzer::new();
+    let mut chunk = vec![0u8; 64 * 1024];
+    // The bytes of a sample cut in two between reads.
+    let mut carry = Vec::with_capacity(4);
+    let mut samples = Vec::with_capacity(chunk.len() / 4);
+    loop {
+        let read = stdout
+            .read(&mut chunk)
+            .await
+            .map_err(|error| error.to_string())?;
+        if read == 0 {
+            break;
+        }
+        carry.extend_from_slice(&chunk[..read]);
+        let whole = carry.len() / 4 * 4;
+        samples.clear();
+        samples.extend(
+            carry[..whole]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|bytes| f32::from_le_bytes(*bytes)),
+        );
+        carry.drain(..whole);
+        // A few frames of FFT per read: quick enough to run between other work.
+        analyzer.push(&samples);
     }
-    Ok(output
-        .stdout
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|bytes| f32::from_le_bytes(*bytes))
-        .collect())
+    let status = ffmpeg.wait().await.map_err(|error| error.to_string())?;
+    if !status.success() {
+        return Err(errors.await.unwrap_or_default().trim().to_string());
+    }
+    Ok(analyzer.finish())
 }
 
 /// The levels of `samples` (mono, at `SAMPLE_RATE`), `FPS` frames per second, each band
 /// measured in decibels and scaled so the loudest moment of the song reaches the top.
+#[cfg(test)]
 fn spectrum(samples: &[f32]) -> Spectrum {
-    let fft = FftPlanner::<f32>::new().plan_fft_forward(WINDOW);
-    let hann: Vec<f32> = (0..WINDOW)
-        .map(|i| {
-            let phase = std::f32::consts::TAU * i as f32 / (WINDOW - 1) as f32;
-            0.5 - 0.5 * phase.cos()
-        })
-        .collect();
-    let edges = band_edges();
-    let hop = f64::from(SAMPLE_RATE) / FPS;
-    let frames = (samples.len() as f64 / hop) as usize;
+    let mut analyzer = Analyzer::new();
+    analyzer.push(samples);
+    analyzer.finish()
+}
 
-    let mut decibels: Vec<[f32; BANDS]> = Vec::with_capacity(frames);
-    let mut buffer = vec![Complex::new(0.0, 0.0); WINDOW];
-    for frame in 0..frames {
-        // The window is centered on the frame's time.
-        let center = (frame as f64 * hop) as isize;
-        for (i, slot) in buffer.iter_mut().enumerate() {
-            let at = center + i as isize - (WINDOW / 2) as isize;
-            let sample = usize::try_from(at)
-                .ok()
-                .and_then(|at| samples.get(at))
-                .copied()
-                .unwrap_or(0.0);
-            *slot = Complex::new(sample * hann[i], 0.0);
+/// Measures a song's spectrum from its samples as they come, keeping only the samples the
+/// frames still to measure need.
+struct Analyzer {
+    fft: std::sync::Arc<dyn rustfft::Fft<f32>>,
+    hann: Vec<f32>,
+    edges: [(usize, usize); BANDS],
+    /// Samples from `first` on.
+    samples: Vec<f32>,
+    /// The position in the song of `samples[0]`.
+    first: usize,
+    /// How many samples came in all.
+    received: usize,
+    buffer: Vec<Complex<f32>>,
+    /// The loudness of each band, frame by frame, in decibels.
+    decibels: Vec<[f32; BANDS]>,
+}
+
+impl Analyzer {
+    fn new() -> Self {
+        Self {
+            fft: FftPlanner::<f32>::new().plan_fft_forward(WINDOW),
+            hann: (0..WINDOW)
+                .map(|i| {
+                    let phase = std::f32::consts::TAU * i as f32 / (WINDOW - 1) as f32;
+                    0.5 - 0.5 * phase.cos()
+                })
+                .collect(),
+            edges: band_edges(),
+            samples: Vec::new(),
+            first: 0,
+            received: 0,
+            buffer: vec![Complex::new(0.0, 0.0); WINDOW],
+            decibels: Vec::new(),
         }
-        fft.process(&mut buffer);
-        let mut bands = [f32::NEG_INFINITY; BANDS];
-        for (band, level) in bands.iter_mut().enumerate() {
-            let (low, high) = edges[band];
-            let power: f32 =
-                buffer[low..high].iter().map(Complex::norm_sqr).sum::<f32>() / (high - low) as f32;
-            *level = 10.0 * power.max(1e-12).log10();
-        }
-        decibels.push(bands);
     }
 
-    let loudest = decibels
-        .iter()
-        .flatten()
-        .copied()
-        .fold(f32::NEG_INFINITY, f32::max);
-    let levels = decibels
-        .iter()
-        .map(|bands| {
-            bands.map(|db| {
-                let level = (db - (loudest - RANGE_DB)) / RANGE_DB;
-                (level.clamp(0.0, 1.0) * 255.0).round() as u8
+    /// The sample at the middle of frame `frame`.
+    fn center(frame: usize) -> usize {
+        (frame as f64 * f64::from(SAMPLE_RATE) / FPS) as usize
+    }
+
+    /// Takes more samples and measures every frame they complete.
+    fn push(&mut self, samples: &[f32]) {
+        self.samples.extend_from_slice(samples);
+        self.received += samples.len();
+        while Self::center(self.decibels.len()) + WINDOW / 2 <= self.received {
+            self.measure_frame();
+        }
+        // The samples before the next frame's window are not needed any more.
+        let keep_from = Self::center(self.decibels.len()).saturating_sub(WINDOW / 2);
+        if keep_from > self.first {
+            let drop = (keep_from - self.first).min(self.samples.len());
+            self.samples.drain(..drop);
+            self.first += drop;
+        }
+    }
+
+    /// Measures the frames left (their windows run past the end, into silence) and scales
+    /// the levels so the loudest moment reaches the top.
+    fn finish(mut self) -> Spectrum {
+        let frames = (self.received as f64 * FPS / f64::from(SAMPLE_RATE)) as usize;
+        while self.decibels.len() < frames {
+            self.measure_frame();
+        }
+        self.decibels.truncate(frames);
+        let loudest = self
+            .decibels
+            .iter()
+            .flatten()
+            .copied()
+            .fold(f32::NEG_INFINITY, f32::max);
+        let levels = self
+            .decibels
+            .iter()
+            .map(|bands| {
+                bands.map(|db| {
+                    let level = (db - (loudest - RANGE_DB)) / RANGE_DB;
+                    (level.clamp(0.0, 1.0) * 255.0).round() as u8
+                })
             })
-        })
-        .collect();
-    Spectrum { levels }
+            .collect();
+        Spectrum { levels }
+    }
+
+    /// Measures the next frame, its window centered on the frame's time.
+    fn measure_frame(&mut self) {
+        let center = Self::center(self.decibels.len()) as isize;
+        let first = self.first as isize;
+        for (i, slot) in self.buffer.iter_mut().enumerate() {
+            let at = center + i as isize - (WINDOW / 2) as isize - first;
+            let sample = usize::try_from(at)
+                .ok()
+                .and_then(|at| self.samples.get(at))
+                .copied()
+                .unwrap_or(0.0);
+            *slot = Complex::new(sample * self.hann[i], 0.0);
+        }
+        self.fft.process(&mut self.buffer);
+        let mut bands = [f32::NEG_INFINITY; BANDS];
+        for (band, level) in bands.iter_mut().enumerate() {
+            let (low, high) = self.edges[band];
+            let power: f32 = self.buffer[low..high]
+                .iter()
+                .map(Complex::norm_sqr)
+                .sum::<f32>()
+                / (high - low) as f32;
+            *level = 10.0 * power.max(1e-12).log10();
+        }
+        self.decibels.push(bands);
+    }
 }
 
 /// The FFT bins of each band, spaced evenly in pitch from `LOWEST` to `HIGHEST`; every band
@@ -262,6 +354,22 @@ mod tests {
         assert_eq!(spectrum.levels.len(), 30);
         assert!(spectrum.at(0.99).is_some());
         assert!(spectrum.at(1.5).is_none());
+    }
+
+    #[test]
+    fn measuring_in_pieces_gives_the_same_bars_and_keeps_few_samples() {
+        let song: Vec<f32> = [tone(100.0), tone(3_000.0), tone(700.0)].concat();
+        let whole = spectrum(&song);
+        let mut analyzer = Analyzer::new();
+        for piece in song.chunks(777) {
+            analyzer.push(piece);
+            assert!(
+                analyzer.samples.len() < 2 * WINDOW,
+                "{}",
+                analyzer.samples.len()
+            );
+        }
+        assert_eq!(analyzer.finish(), whole);
     }
 
     #[test]

@@ -175,15 +175,8 @@ impl App {
         } else {
             Task::none()
         };
-        let visualizer = match self.online.playing_file() {
-            Some(path) if self.plugins.visualizer => self
-                .visualizer
-                .analyze(track.id.clone(), path.to_path_buf()),
-            _ => {
-                self.visualizer.clear();
-                Task::none()
-            }
-        };
+        self.visualizer.clear();
+        let visualizer = self.visualize_playing();
         let video = self.find_video();
         let id = track.id.clone();
         let translation = self.fetch_translation(&id);

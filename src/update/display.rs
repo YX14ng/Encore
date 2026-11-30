@@ -20,7 +20,30 @@ impl App {
         } else {
             window::Mode::Windowed
         };
-        window::latest().and_then(move |id| window::set_mode(id, mode))
+        let full_screen = window::latest().and_then(move |id| window::set_mode(id, mode));
+        Task::batch([full_screen, self.visualize_playing()])
+    }
+
+    /// Starts measuring the playing song for the visualizer, which only the immersive view
+    /// shows, unless it is measured already.
+    pub(crate) fn visualize_playing(&mut self) -> Task<Message> {
+        if !self.immersive || !self.plugins.visualizer {
+            return Task::none();
+        }
+        let (Some(track), Some(path)) = (self.online.playing_track(), self.online.playing_file())
+        else {
+            return Task::none();
+        };
+        if self
+            .visualizer
+            .song
+            .as_ref()
+            .is_some_and(|(id, _)| *id == track.id)
+        {
+            return Task::none();
+        }
+        self.visualizer
+            .analyze(track.id.clone(), path.to_path_buf())
     }
 
     /// Shrinks the window into the mini player (above other windows), or gives it back its size.
