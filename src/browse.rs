@@ -57,12 +57,18 @@ pub async fn extras(rp: &RustyPipe, limit: usize) -> Extras {
 async fn tiles(q: &RustyPipeQuery, browse_id: &str, limit: usize) -> Result<Vec<Tile>, String> {
     let mut answer = request(q, json!({ "browseId": browse_id })).await?;
     let mut tiles = Vec::new();
+    let mut last_token = None;
     loop {
         let (cards, next) = read_cards(&answer);
+        let found = cards.len();
         tiles.extend(cards.into_iter().filter_map(tile));
-        let Some(token) = next.filter(|_| tiles.len() < limit) else {
+        // An empty page, or the same page again, would be asked for without end.
+        let Some(token) = next
+            .filter(|token| tiles.len() < limit && found > 0 && last_token.as_ref() != Some(token))
+        else {
             break;
         };
+        last_token = Some(token.clone());
         // A later page that fails keeps what already came.
         match request(q, json!({ "continuation": token })).await {
             Ok(more) => answer = more,

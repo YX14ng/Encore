@@ -62,6 +62,15 @@ impl Dialog {
         }
     }
 
+    /// Whether its change is on its way to YouTube Music.
+    fn is_busy(&self) -> bool {
+        match self {
+            Dialog::New { busy, .. } | Dialog::AddTo { busy, .. } | Dialog::Cover { busy, .. } => {
+                *busy
+            }
+        }
+    }
+
     fn fail(&mut self, message: String) {
         match self {
             Dialog::New { busy, error, .. }
@@ -148,6 +157,9 @@ impl App {
                     error: None,
                 });
             }
+            // A change on its way stays on screen until YouTube answers: closed and opened
+            // again, the dialog would send it a second time.
+            Event::Close if self.dialog.as_ref().is_some_and(Dialog::is_busy) => {}
             Event::Close => self.dialog = None,
             Event::NameChanged(text) => {
                 if let Some(Dialog::New { name, .. }) = &mut self.dialog {
@@ -503,6 +515,24 @@ mod tests {
             dialog,
             Dialog::New { busy: false, error: Some(ref error), .. } if error == "No"
         ));
+    }
+
+    #[test]
+    fn a_dialog_waiting_for_youtube_stays_open() {
+        let mut app = crate::App::new();
+        let mut dialog = Dialog::new_playlist(None);
+        if let Dialog::New { busy, .. } = &mut dialog {
+            *busy = true;
+        }
+        app.dialog = Some(dialog);
+        let _ = app.playlist_event(Event::Close);
+        assert!(
+            app.dialog.is_some(),
+            "closing it now would let it be sent twice"
+        );
+        app.dialog = Some(Dialog::new_playlist(None));
+        let _ = app.playlist_event(Event::Close);
+        assert!(app.dialog.is_none());
     }
 
     #[test]
