@@ -48,7 +48,7 @@ impl App {
 
     /// Shrinks the window into the mini player (above other windows), or gives it back its size.
     pub(super) fn toggle_mini(&mut self) -> Task<Message> {
-        if let Some((id, size)) = self.mini.take() {
+        if let Some((id, size)) = self.window.mini.take() {
             return Task::batch([
                 window::set_level(id, window::Level::Normal),
                 window::resize(id, size),
@@ -124,13 +124,17 @@ impl App {
 
     /// Puts a cover's blurred background behind the home greeting and its color on the accent.
     pub(super) fn set_cover_looks(&mut self, (backdrop, color): crate::CoverLooks) {
-        self.backdrop = backdrop;
-        self.cover_color = color;
+        self.looks.backdrop = backdrop;
+        self.looks.cover_color = color;
         self.apply_appearance();
     }
 
     /// Draws with the chosen theme and accent from the next frame on.
     pub(crate) fn apply_appearance(&mut self) {
-        theme::set_palette(self.appearance.palette(&self.themes, self.cover_color));
+        theme::set_palette(
+            self.looks
+                .appearance
+                .palette(&self.looks.themes, self.looks.cover_color),
+        );
     }
 }

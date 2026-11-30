@@ -34,13 +34,13 @@ impl App {
 
     /// The state of the player bar's buttons and sliders.
     fn player_controls(&self) -> player::Controls {
-        let settings = &self.audio_settings;
+        let settings = &self.sound.settings;
         player::Controls {
             rating: self.rating,
             can_rate: self.can_rate(),
             video: self.video.on,
             can_video: self.online.is_active(),
-            seeking: self.seeking,
+            seeking: self.sound.seeking,
             volume: settings.volume,
             muted: settings.muted,
             shuffle: settings.shuffle,
@@ -54,11 +54,11 @@ impl App {
     /// How wide the player bar is: the center column, or the whole window in full screen.
     fn player_width(&self) -> f32 {
         if self.immersive || self.page.is_some() {
-            return self.window_width;
+            return self.window.width;
         }
         let columns =
-            layout::visible_columns(self.window_width, self.show_sidebar, self.panel.is_some());
-        layout::center_width(self.window_width, columns)
+            layout::visible_columns(self.window.width, self.show_sidebar, self.panel.is_some());
+        layout::center_width(self.window.width, columns)
     }
 
     /// Whether something moves with the song between its seconds: synced lyrics or the video
@@ -67,41 +67,45 @@ impl App {
         if self.online.is_fading() || self.immersive {
             return true;
         }
-        if self.mini.is_some() {
+        if self.window.mini.is_some() {
             return false;
         }
         let lyrics_shown = match self.page {
             Some(page) => page.tab == crate::now_playing::Tab::Lyrics,
             None => {
                 let columns = layout::visible_columns(
-                    self.window_width,
+                    self.window.width,
                     self.show_sidebar,
                     self.panel.is_some(),
                 );
                 self.panel == Some(Panel::Lyrics) && columns.panel
             }
         };
-        self.video.on || (lyrics_shown && !self.lyrics.synced().is_empty())
+        self.video.on || (lyrics_shown && !self.words.lyrics.synced().is_empty())
     }
 
     /// The whole window: sidebar, center column and lyrics, or the immersive view.
     pub(crate) fn view(&self) -> Element<'_, Message> {
         use chrono::Timelike;
 
-        if self.mini.is_some() {
+        if self.window.mini.is_some() {
             return mini_player::view(
                 &self.now_playing,
                 &self.playback,
                 self.player_controls(),
-                self.backdrop.as_ref(),
+                self.looks.backdrop.as_ref(),
             );
         }
 
         if self.immersive {
-            let seconds = self.now.duration_since(self.started).as_secs_f32();
+            let seconds = self
+                .window
+                .now
+                .duration_since(self.window.started)
+                .as_secs_f32();
             return immersive::view(
                 &self.now_playing,
-                self.backdrop.as_ref(),
+                self.looks.backdrop.as_ref(),
                 backdrop::zoom_at(seconds),
                 self.lyrics_view(lyrics::IMMERSIVE),
                 self.video.on.then(|| self.video.view()),
@@ -111,15 +115,19 @@ impl App {
                     &self.now_playing,
                     &self.playback,
                     self.player_controls(),
-                    self.audio_format.as_deref(),
+                    self.sound.format.as_deref(),
                 ),
             );
         }
 
         let hour = chrono::Local::now().hour();
         let columns =
-            layout::visible_columns(self.window_width, self.show_sidebar, self.panel.is_some());
-        let seconds = self.now.duration_since(self.started).as_secs_f32();
+            layout::visible_columns(self.window.width, self.show_sidebar, self.panel.is_some());
+        let seconds = self
+            .window
+            .now
+            .duration_since(self.window.started)
+            .as_secs_f32();
         let content = match self.screen {
             Screen::Home => {
                 let sections = match &self.account {
@@ -130,7 +138,7 @@ impl App {
                         albums: &data.albums,
                         shared: self.online.shared_view(),
                     },
-                    _ if self.samples => home::Sections::Sample {
+                    _ if self.demo.on => home::Sections::Sample {
                         recents: &self.recents,
                         mixes: &self.mixes,
                     },
@@ -143,8 +151,8 @@ impl App {
                 };
                 home::view(
                     hour,
-                    layout::center_width(self.window_width, columns),
-                    self.backdrop.as_ref(),
+                    layout::center_width(self.window.width, columns),
+                    self.looks.backdrop.as_ref(),
                     backdrop::zoom_at(seconds),
                     sections,
                 )
@@ -175,16 +183,16 @@ impl App {
                 tab,
                 match tab {
                     settings_view::Tab::Appearance => settings_view::appearance(
-                        &self.appearance,
-                        self.appearance.language.as_deref(),
-                        &self.themes,
-                        &self.theme_errors,
-                        self.cover_color,
+                        &self.looks.appearance,
+                        self.looks.appearance.language.as_deref(),
+                        &self.looks.themes,
+                        &self.looks.theme_errors,
+                        self.looks.cover_color,
                     ),
                     settings_view::Tab::Audio => audio_view::view(
-                        &self.audio_settings,
-                        &self.audio_devices,
-                        self.audio_error.as_deref(),
+                        &self.sound.settings,
+                        &self.sound.devices,
+                        self.sound.error.as_deref(),
                         &self.download_folder,
                     ),
                     settings_view::Tab::Plugins => self.plugins.view(),
@@ -221,7 +229,7 @@ impl App {
                 &self.now_playing,
                 &self.playback,
                 self.player_controls(),
-                self.audio_format.as_deref(),
+                self.sound.format.as_deref(),
             )
         ])
         .width(Fill)
@@ -236,7 +244,7 @@ impl App {
                     &self.now_playing,
                     &self.playback,
                     self.player_controls(),
-                    self.audio_format.as_deref(),
+                    self.sound.format.as_deref(),
                 )
             ]
             .into()
@@ -246,7 +254,7 @@ impl App {
                     sidebar::view(
                         &self.sidebar,
                         // The sample playlists only stand in for the user's in tests.
-                        if self.samples { &self.playlists } else { &[] },
+                        if self.demo.on { &self.playlists } else { &[] },
                         &self.online.query,
                         self.online.suggestions(),
                         self.online.highlighted_suggestion(),
@@ -295,7 +303,7 @@ impl App {
                 playlists::dialog(dialog, self.own_playlists(), self.online.shared_view())
             }))
             .push(self.song_menu.as_ref().map(|menu| {
-                crate::song_menu::view(menu, iced::Size::new(self.window_width, self.window_height))
+                crate::song_menu::view(menu, iced::Size::new(self.window.width, self.window.height))
             }))
             .into()
     }
@@ -348,14 +356,16 @@ impl App {
 
     /// The lyrics in `style`, scrolled to the current line.
     pub(crate) fn lyrics_view(&self, style: lyrics::Style) -> Element<'_, Message> {
-        let current = lyrics::current_line(self.lyrics.synced(), self.position_ms());
-        let scroll = self
-            .browsed_line()
-            .unwrap_or_else(|| self.lyrics_scroll.interpolate_with(|line| line, self.now));
+        let current = lyrics::current_line(self.words.lyrics.synced(), self.position_ms());
+        let scroll = self.browsed_line().unwrap_or_else(|| {
+            self.words
+                .scroll
+                .interpolate_with(|line| line, self.window.now)
+        });
         lyrics::view(
-            &self.lyrics,
-            self.romanized.as_deref(),
-            self.translated.as_deref(),
+            &self.words.lyrics,
+            self.words.romanized.as_deref(),
+            self.words.translated.as_deref(),
             current,
             scroll,
             style,
@@ -408,9 +418,9 @@ impl App {
         // screen draws, so the motion is even; a fixed timer would land a step on one screen
         // frame and two steps on the next. Otherwise about 30 a second keep the lyrics, the
         // video and crossfades on time, and nothing at all when nothing moves.
-        let sliding = self.lyrics_scroll.is_animating(self.now)
+        let sliding = self.words.scroll.is_animating(self.window.now)
             || self.page_sliding()
-            || self.lyrics_browse.is_some();
+            || self.words.browse.is_some();
         // With nothing that follows the song on screen, a few a second still notice soon that
         // mpv went on into the next song.
         let frames = if sliding {

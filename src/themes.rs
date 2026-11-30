@@ -359,6 +359,21 @@ fn from_hsv(hue: f32, saturation: f32, value: f32) -> Color {
     Color::from_rgb(red + lift, green + lift, blue + lift)
 }
 
+/// How the window looks: the theme picked, the themes there are, and what the playing song's
+/// cover lends it.
+pub struct Looks {
+    /// The chosen theme and accent.
+    pub appearance: Appearance,
+    /// The built-in and custom themes.
+    pub themes: Vec<Theme>,
+    /// Custom theme files that could not be read.
+    pub theme_errors: Vec<String>,
+    /// The most colorful color of the playing song's cover, for the "from cover" accent.
+    pub cover_color: Option<Color>,
+    /// The playing song's cover, blurred, behind the home greeting and the immersive view.
+    pub backdrop: Option<iced::widget::image::Handle>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

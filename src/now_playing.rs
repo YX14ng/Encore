@@ -91,7 +91,7 @@ impl App {
     /// Whether the page is still sliding up, so frames keep coming.
     pub(crate) fn page_sliding(&self) -> bool {
         self.page
-            .is_some_and(|page| self.now.saturating_duration_since(page.opened) < SLIDE)
+            .is_some_and(|page| self.window.now.saturating_duration_since(page.opened) < SLIDE)
     }
 
     /// The page, over the blurred cover; the player bar goes below it.
@@ -127,6 +127,7 @@ impl App {
 
         // Eased: fast at first, settling into place.
         let progress = (self
+            .window
             .now
             .saturating_duration_since(page.opened)
             .as_secs_f32()
@@ -204,7 +205,7 @@ impl App {
     /// The blurred cover, darkened, or black while a video plays.
     fn page_background(&self) -> Element<'_, Message> {
         let video = self.video.on && self.video.frame().is_some();
-        let blurred: Element<'_, Message> = match (&self.backdrop, video) {
+        let blurred: Element<'_, Message> = match (&self.looks.backdrop, video) {
             (Some(handle), false) => image(handle.clone())
                 .width(Fill)
                 .height(Fill)

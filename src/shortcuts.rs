@@ -63,12 +63,12 @@ impl App {
         if notches == 0 {
             return;
         }
-        let from = self.audio_settings.effective_volume();
-        let volume = volume::stepped(from, notches, self.audio_settings.volume_step);
-        self.audio_settings.volume = volume;
-        self.audio_settings.muted = false;
+        let from = self.sound.settings.effective_volume();
+        let volume = volume::stepped(from, notches, self.sound.settings.volume_step);
+        self.sound.settings.volume = volume;
+        self.sound.settings.muted = false;
         self.online.set_volume(volume);
-        self.audio_settings.save();
+        self.sound.settings.save();
     }
 
     /// Goes `seconds` back or forward in the song, staying inside it.
@@ -155,15 +155,15 @@ mod tests {
     #[test]
     fn the_shortcuts_turn_the_volume_and_jump_through_the_song() {
         let mut app = App::new();
-        app.audio_settings.volume = 50.0;
-        app.audio_settings.volume_step = 5;
+        app.sound.settings.volume = 50.0;
+        app.sound.settings.volume_step = 5;
         // ↑ first asks the window whether a text field has the focus.
         assert_eq!(app.shortcut(Shortcut::VolumeUp).units(), 1);
-        assert_eq!(app.audio_settings.volume, 50.0);
+        assert_eq!(app.sound.settings.volume, 50.0);
         let _ = app.shortcut(Shortcut::Volume(1));
-        assert_eq!(app.audio_settings.volume, 55.0);
+        assert_eq!(app.sound.settings.volume, 55.0);
         let _ = app.shortcut(Shortcut::Volume(-2));
-        assert_eq!(app.audio_settings.volume, 45.0);
+        assert_eq!(app.sound.settings.volume, 45.0);
 
         // Tests start on a sample song, which keeps its time on the clock.
         app.playback.elapsed = 20;
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn while_suggestions_show_the_arrows_pick_one_instead_of_the_volume() {
         let mut app = App::new();
-        app.audio_settings.volume = 50.0;
+        app.sound.settings.volume = 50.0;
         let _ = app.handle(Message::SearchChanged("ad".to_string()));
         // The answer to the request that typing made (the first one).
         let _ = app.handle(Message::SuggestionsLoaded(
@@ -194,7 +194,7 @@ mod tests {
         assert_eq!(app.online.highlighted_suggestion(), Some(1));
         let _ = app.shortcut(Shortcut::VolumeUp);
         assert_eq!(app.online.query, "ado");
-        assert_eq!(app.audio_settings.volume, 50.0, "the volume stays");
+        assert_eq!(app.sound.settings.volume, 50.0, "the volume stays");
 
         // Enter searches for the one picked, and the suggestions go away.
         let _ = app.handle(Message::Search);

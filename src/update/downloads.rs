@@ -111,7 +111,7 @@ impl App {
 
     fn keep_downloads_in(&mut self, folder: Option<PathBuf>) {
         download::set_offline_folder(folder.clone());
-        self.audio_settings.download_folder = folder;
-        self.audio_settings.save();
+        self.sound.settings.download_folder = folder;
+        self.sound.settings.save();
     }
 }

@@ -32,8 +32,8 @@ impl App {
             && screen != Screen::Collection;
         if !same_place {
             let here = self.here();
-            remember(&mut self.history, here);
-            self.forward.clear();
+            remember(&mut self.nav.back, here);
+            self.nav.forward.clear();
         }
         self.screen = screen;
         self.follow_in_sidebar();
@@ -41,35 +41,35 @@ impl App {
 
     /// Back: the screen shown before, or Home; the screen left is kept for Forward.
     pub(crate) fn go_back(&mut self) -> Task<Message> {
-        let place = match self.history.pop() {
+        let place = match self.nav.back.pop() {
             Some(place) => place,
             None if self.screen == Screen::Home => return Task::none(),
             None => (Screen::Home, None),
         };
         let here = self.here();
-        remember(&mut self.forward, here);
+        remember(&mut self.nav.forward, here);
         self.show_place(place)
     }
 
     /// Forward: the screen Back left, if Back was used since the last new screen.
     pub(crate) fn go_forward(&mut self) -> Task<Message> {
-        let Some(place) = self.forward.pop() else {
+        let Some(place) = self.nav.forward.pop() else {
             return Task::none();
         };
         let here = self.here();
-        remember(&mut self.history, here);
+        remember(&mut self.nav.back, here);
         self.show_place(place)
     }
 
     /// Whether Forward has somewhere to go.
     pub(crate) fn can_go_forward(&self) -> bool {
-        !self.forward.is_empty()
+        !self.nav.forward.is_empty()
     }
 
     /// Forgets both ways, when a sidebar entry starts over from its screen.
     pub(crate) fn forget_places(&mut self) {
-        self.history.clear();
-        self.forward.clear();
+        self.nav.back.clear();
+        self.nav.forward.clear();
     }
 
     /// The screen shown now, with its collection: the one loaded, or the card of the one
@@ -130,6 +130,15 @@ fn remember(places: &mut Vec<Place>, place: Place) {
         places.remove(0);
     }
     places.push(place);
+}
+
+/// Where Back and Forward go.
+#[derive(Debug, Default)]
+pub(crate) struct Nav {
+    /// The screens Back goes to, the latest last, with the collection each one showed.
+    pub back: Vec<Place>,
+    /// The screens Back left, for Forward.
+    pub forward: Vec<Place>,
 }
 
 #[cfg(test)]

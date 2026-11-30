@@ -102,8 +102,8 @@ pub fn lines(lyrics: &Lyrics, interface: &str) -> Option<Vec<String>> {
 impl crate::App {
     /// Romanizes the lyrics that are showing, or drops the romanization when the plugin is off.
     pub(crate) fn romanize_lyrics(&mut self) {
-        self.romanized = if self.plugins.romanize {
-            lines(&self.lyrics, &rust_i18n::locale())
+        self.words.romanized = if self.plugins.romanize {
+            lines(&self.words.lyrics, &rust_i18n::locale())
         } else {
             None
         };

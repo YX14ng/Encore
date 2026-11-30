@@ -87,9 +87,9 @@ impl App {
                 .as_deref()
                 .and_then(|url| self.online.playing_cover(url));
             self.now_playing = Song::from_search(&track, cover);
-            self.audio_format = None;
-            self.lyrics = Lyrics::Idle;
-            self.romanized = None;
+            self.sound.format = None;
+            self.words.lyrics = Lyrics::Idle;
+            self.words.romanized = None;
             self.forget_translation();
             self.skip_segments = None;
             self.playback = Playback {
@@ -123,7 +123,7 @@ impl App {
             .as_deref()
             .map_or_else(Task::none, |url| self.online.fetch_large_cover(url));
         self.now_playing = Song::from_search(&track, cover);
-        self.audio_format = None;
+        self.sound.format = None;
         let looks = match track.cover_url.as_deref() {
             Some(url) => self.look_at_cover(url),
             None => {
@@ -137,8 +137,8 @@ impl App {
             duration,
             is_playing: true,
         };
-        self.lyrics = Lyrics::Loading;
-        self.romanized = None;
+        self.words.lyrics = Lyrics::Loading;
+        self.words.romanized = None;
         self.forget_translation();
         self.follow_lyrics();
         let now_playing = if self.plugins.lastfm {
@@ -231,7 +231,7 @@ impl App {
 
     /// A song ended: plays it again with repeat one, else the next one.
     pub(super) fn song_finished(&mut self) -> Task<Message> {
-        if self.audio_settings.repeat == Repeat::One
+        if self.sound.settings.repeat == Repeat::One
             && let Some(index) = self.online.playing_index()
         {
             return self.online.play(index);
@@ -243,15 +243,15 @@ impl App {
     /// current one has just begun.
     pub(super) fn previous(&mut self) -> Task<Message> {
         const RESTART_AFTER: u32 = 3;
-        let wrap = self.audio_settings.repeat == Repeat::All;
+        let wrap = self.sound.settings.repeat == Repeat::All;
         if self.position_ms() / 1000 < RESTART_AFTER {
             if self.online.is_active() {
                 if let Some(index) = self.online.previous_index(wrap) {
                     return self.online.play(index);
                 }
-            } else if self.samples {
-                let count = self.tracks.len();
-                self.show_sample((self.current + count - 1) % count);
+            } else if self.demo.on {
+                let count = self.demo.tracks.len();
+                self.show_sample((self.demo.current + count - 1) % count);
                 return Task::none();
             }
         }
@@ -281,7 +281,7 @@ impl App {
 
     /// Plays the next song of the queue, if there is one (after the last one only with repeat).
     pub(crate) fn play_next_online(&mut self) -> Task<Message> {
-        let wrap = self.audio_settings.repeat != Repeat::Off;
+        let wrap = self.sound.settings.repeat != Repeat::Off;
         match self.online.next_index(wrap) {
             Some(next) => self.online.play(next),
             None => {
@@ -307,21 +307,21 @@ impl App {
 
     /// Whether a song is in the player: one from YouTube, or a sample.
     pub(crate) fn has_song(&self) -> bool {
-        self.online.is_active() || self.samples
+        self.online.is_active() || self.demo.on
     }
 
     /// Moves to the next sample track: new cover, new background and the clock back at zero.
     pub(crate) fn next_track(&mut self) {
-        self.show_sample(clock::next_index(self.current, self.tracks.len()));
+        self.show_sample(clock::next_index(self.demo.current, self.demo.tracks.len()));
     }
 
     /// Shows sample track `index` from the start.
     pub(super) fn show_sample(&mut self, index: usize) {
-        self.current = index;
-        let track = &self.tracks[self.current];
+        self.demo.current = index;
+        let track = &self.demo.tracks[self.demo.current];
         self.playback.restart(track.duration);
         let looks = load_cover(track);
-        self.lyrics = load_lyrics(track);
+        self.words.lyrics = load_lyrics(track);
         self.now_playing = Song::from_mock(track);
         self.set_cover_looks(looks);
         self.romanize_lyrics();
@@ -330,10 +330,10 @@ impl App {
 
     /// Starts scrolling the lyrics panel when the current line changes.
     pub(crate) fn follow_lyrics(&mut self) {
-        let line =
-            lyrics::current_line(self.lyrics.synced(), self.position_ms()).unwrap_or(0) as f32;
-        if line != self.lyrics_scroll.value() {
-            self.lyrics_scroll.go_mut(line, self.now);
+        let line = lyrics::current_line(self.words.lyrics.synced(), self.position_ms()).unwrap_or(0)
+            as f32;
+        if line != self.words.scroll.value() {
+            self.words.scroll.go_mut(line, self.window.now);
         }
     }
 
@@ -358,9 +358,9 @@ impl App {
             duration: track.duration,
             is_playing: true,
         };
-        self.audio_format = None;
-        self.lyrics = Lyrics::Loading;
-        self.romanized = None;
+        self.sound.format = None;
+        self.words.lyrics = Lyrics::Loading;
+        self.words.romanized = None;
         self.forget_translation();
     }
 }
@@ -374,7 +374,7 @@ mod tests {
     fn the_app_starts_with_nothing_playing() {
         let mut app = App::starting(false);
         assert!(app.now_playing.is_nothing());
-        assert_eq!(app.lyrics, Lyrics::Idle);
+        assert_eq!(app.words.lyrics, Lyrics::Idle);
         let _ = app.handle(Message::TogglePlay);
         let _ = app.handle(Message::Next);
         assert!(!app.playback.is_playing, "there is nothing to play");

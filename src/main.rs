@@ -81,7 +81,6 @@ mod youtube;
 
 use std::fs;
 
-use iced::animation::Animation;
 use iced::time::Instant;
 use iced::widget::image;
 use iced::{Task, Theme};
@@ -160,22 +159,28 @@ fn main_window_found() -> Task<Message> {
 
 /// Everything the app remembers between frames.
 struct App {
-    tracks: Vec<Track>,
+    /// The sample songs (tests).
+    demo: mock::Demo,
+    /// The theme and what the playing song's cover lends the window.
+    looks: themes::Looks,
+    /// The window's size, its clock and the mini player.
+    window: layout::WindowState,
+    /// The playing song's lyrics, their romanization and translation, and their scrolling.
+    words: update::lyric_scroll::Words,
+    /// Where Back and Forward go.
+    nav: navigation::Nav,
+    /// The audio settings and what the audio controls show.
+    sound: audio_settings::Sound,
     sidebar: SidebarState,
     playback: Playback,
     show_sidebar: bool,
     /// The right panel, if it is open.
     panel: Option<layout::Panel>,
-    /// The playing file's format for the player bar, like "OPUS 152".
-    audio_format: Option<String>,
-    /// In the mini player: the window and the size it had before.
-    mini: Option<(iced::window::Id, iced::Size)>,
     /// The listen-together session, if any.
     together: together::Together,
     playlists: Vec<Playlist>,
     recents: Vec<Card>,
     mixes: Vec<Card>,
-    backdrop: Option<image::Handle>,
     /// How the user rated the playing song on YouTube Music.
     rating: rating::Rating,
     /// The songs disliked in Encore, skipped when they come up again.
@@ -186,40 +191,16 @@ struct App {
     page: Option<now_playing::Page>,
     /// The bars that move with the music in the immersive view.
     visualizer: visualizer::Visualizer,
-    current: usize,
-    /// The sample songs play when nothing from YouTube does (only in tests).
-    samples: bool,
-    lyrics: Lyrics,
-    window_width: f32,
-    window_height: f32,
-    /// When the app started; the background zoom is measured from here.
-    started: Instant,
-    /// The time of the latest tick or animation frame.
-    now: Instant,
-    /// The lyric line the panel is scrolled to, animated when it changes.
-    lyrics_scroll: Animation<f32>,
-    /// Where the user scrolled the lyrics by hand (a line index) and when; `None` follows the
-    /// song.
-    lyrics_browse: Option<update::lyric_scroll::Browse>,
     /// The song shown in the player bar while it downloads, so the bar changes at once.
     loading_shown: Option<String>,
     /// How long YouTube Music sessions last, measured.
     session_log: session::SessionLog,
     /// YouTube stopped accepting the saved session; a banner asks to sign in again.
     session_expired: bool,
-    /// The lyrics in the Latin alphabet, a line per line of `lyrics`, when they are in Japanese,
-    /// Korean or Chinese and the plugin is on.
-    romanized: Option<Vec<String>>,
-    /// The song playing's lyrics translated by YouTube Music, as it sent them.
-    translation: Option<lyrics_translation::Translation>,
-    /// That translation, a line per line of `lyrics`, when it matches them and the plugin is on.
-    translated: Option<Vec<String>>,
     /// How far the open collection's song list is scrolled, so only the rows in sight are built.
     collection_scroll: virtual_list::Scroll,
     /// How far the library screen's list is scrolled.
     shelf_scroll: virtual_list::Scroll,
-    /// The part of a touchpad scroll over the volume bar not yet a whole step.
-    volume_scroll: f32,
     /// Renewing the session while Encore is open.
     renewal: renewal::Renewal,
     /// What the center column shows.
@@ -242,24 +223,8 @@ struct App {
     discord: discord::Discord,
     /// Scrobbling to Last.fm.
     lastfm: scrobbler::LastFm,
-    /// Volume, shuffle and repeat, remembered between sessions.
-    audio_settings: audio_settings::AudioSettings,
     /// Whether the downloads are being moved to another folder, and what went wrong last time.
     download_folder: offline::FolderStatus,
-    /// Where the progress bar is being dragged to, in seconds.
-    seeking: Option<f32>,
-    /// What mpv said when it refused the audio filters, shown on the audio screen.
-    audio_error: Option<String>,
-    /// The sound outputs offered on the audio screen, asked of mpv when it opens.
-    audio_devices: Vec<audio::Device>,
-    /// The chosen theme and accent.
-    appearance: themes::Appearance,
-    /// The built-in and custom themes.
-    themes: Vec<themes::Theme>,
-    /// Custom theme files that could not be read.
-    theme_errors: Vec<String>,
-    /// The most colorful color of the playing song's cover, for the "from cover" accent.
-    cover_color: Option<iced::Color>,
     /// Which optional features are on.
     plugins: plugins::Plugins,
     /// The playing video's SponsorBlock segments, by video id.
@@ -268,10 +233,6 @@ struct App {
     dialog: Option<playlists::Dialog>,
     /// The note at the bottom of the window and its number, to know when it goes.
     toast: Option<(u64, String)>,
-    /// The screens Back goes to, the latest last, with the collection each one showed.
-    history: Vec<navigation::Place>,
-    /// The screens Back left, for Forward.
-    forward: Vec<navigation::Place>,
     /// The search and order of the long song list on screen.
     song_order: song_order::SongOrder,
     /// The menu of a right-clicked song, while it is open.
@@ -543,11 +504,9 @@ impl App {
         }
 
         Self {
-            tracks,
             playlists: mock::parse_playlists(include_str!("../assets/mock/playlists.tsv")),
             recents: mock::parse_cards(include_str!("../assets/mock/recents.tsv")),
             mixes: mock::parse_cards(include_str!("../assets/mock/mixes.tsv")),
-            backdrop,
             sidebar: SidebarState::new(),
             playback: Playback {
                 elapsed,
@@ -556,35 +515,48 @@ impl App {
             },
             show_sidebar: true,
             together: together::Together::load(),
-            audio_format: None,
-            mini: None,
             panel: Some(layout::Panel::Lyrics),
             rating: rating::Rating::None,
             disliked: rating::Disliked::load(),
             video: video::Video::default(),
             page: None,
             visualizer: visualizer::Visualizer::default(),
-            current: 0,
-            samples,
-            lyrics,
-            window_width: 1280.0,
-            window_height: 800.0,
-            started: now,
-            now,
-            lyrics_scroll: lyrics::scroll_animation(first_line as f32),
-            lyrics_browse: None,
             loading_shown: None,
             session_log: session::SessionLog::load(),
             session_expired: false,
-            romanized: None,
-            translation: None,
-            translated: None,
-            volume_scroll: 0.0,
             collection_scroll: virtual_list::Scroll::default(),
             shelf_scroll: virtual_list::Scroll::default(),
             renewal: renewal::Renewal::default(),
             screen: Screen::Home,
             online: Online::new(&audio_settings),
+            demo: mock::Demo {
+                tracks,
+                current: 0,
+                on: samples,
+            },
+            looks: themes::Looks {
+                appearance,
+                themes,
+                theme_errors,
+                cover_color,
+                backdrop,
+            },
+            window: layout::WindowState {
+                width: 1280.0,
+                height: 800.0,
+                started: now,
+                now,
+                mini: None,
+            },
+            words: update::lyric_scroll::Words {
+                lyrics,
+                romanized: None,
+                translation: None,
+                translated: None,
+                scroll: lyrics::scroll_animation(first_line as f32),
+                browse: None,
+            },
+            nav: navigation::Nav::default(),
             now_playing,
             account: Account::SignedOut,
             cookie_path: String::new(),
@@ -599,26 +571,24 @@ impl App {
             },
             discord: discord::Discord::start(),
             lastfm: scrobbler::LastFm::load(),
-            audio_settings,
             download_folder: offline::FolderStatus::default(),
-            seeking: None,
-            audio_error: None,
-            audio_devices: Vec::new(),
-            appearance,
-            themes,
-            theme_errors,
-            cover_color,
             plugins: plugins::Plugins::load(),
             skip_segments: None,
             dialog: None,
             toast: None,
-            history: Vec::new(),
-            forward: Vec::new(),
             song_order: song_order::SongOrder::default(),
             song_menu: None,
             updater: updater::Updater::new(),
             failed_in_a_row: 0,
             explore: explore::Explore::default(),
+            sound: audio_settings::Sound {
+                settings: audio_settings,
+                error: None,
+                devices: Vec::new(),
+                format: None,
+                seeking: None,
+                volume_scroll: 0.0,
+            },
         }
     }
 }

@@ -300,6 +300,23 @@ fn path() -> PathBuf {
     crate::platform::config_dir().join("audio.json")
 }
 
+/// The sound: the settings kept between sessions, and what the audio controls show while
+/// Encore runs.
+pub struct Sound {
+    /// Volume, shuffle, repeat and the audio screen's settings, remembered between sessions.
+    pub settings: AudioSettings,
+    /// What mpv said when it refused the audio filters, shown on the audio screen.
+    pub error: Option<String>,
+    /// The sound outputs offered on the audio screen, asked of mpv when it opens.
+    pub devices: Vec<crate::audio::Device>,
+    /// The playing file's format for the player bar, like "OPUS 152".
+    pub format: Option<String>,
+    /// Where the progress bar is being dragged to, in seconds.
+    pub seeking: Option<f32>,
+    /// The part of a touchpad scroll over the volume bar not yet a whole step.
+    pub volume_scroll: f32,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

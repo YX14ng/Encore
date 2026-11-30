@@ -74,7 +74,7 @@ impl App {
             Message::TogglePlay if !self.has_song() => {}
             Message::TogglePlay => {
                 // A song that never started (or nothing loaded) starts again instead.
-                if let Some(restart) = self.online.restart_if_stuck(self.now) {
+                if let Some(restart) = self.online.restart_if_stuck(self.window.now) {
                     return restart;
                 }
                 self.playback.toggle();
@@ -83,14 +83,14 @@ impl App {
                 }
             }
             Message::Tick(now) => {
-                self.now = now;
+                self.window.now = now;
                 let mut scrobble = Task::none();
                 if self.playback.is_playing
-                    && self.audio_settings.repeat != Repeat::One
+                    && self.sound.settings.repeat != Repeat::One
                     && let Some((track, prefetch)) = self.online.crossfade(
-                        self.audio_settings.crossfade,
-                        self.audio_settings.speed,
-                        self.audio_settings.repeat == Repeat::All,
+                        self.sound.settings.crossfade,
+                        self.sound.settings.speed,
+                        self.sound.settings.repeat == Repeat::All,
                     )
                 {
                     let started = self.song_started(track);
@@ -103,8 +103,8 @@ impl App {
                     match self.online.poll() {
                         Poll::Position(seconds) => {
                             self.playback.elapsed = seconds;
-                            if self.audio_format.is_none() {
-                                self.audio_format = self.online.format_label();
+                            if self.sound.format.is_none() {
+                                self.sound.format = self.online.format_label();
                             }
                             if self.playback.duration == 0 {
                                 self.playback.duration = self.online.duration().unwrap_or(0);
@@ -118,14 +118,14 @@ impl App {
                         Poll::NotOpened => return self.song_not_opened(),
                         Poll::Waiting => {}
                     }
-                } else if self.samples {
+                } else if self.demo.on {
                     self.playback.tick();
                 }
                 self.follow_lyrics();
                 return Task::batch([scrobble, self.follow_host()]);
             }
             Message::Frame(now) => {
-                self.now = now;
+                self.window.now = now;
                 self.step_lyrics_browse();
                 // Keep the lyrics on the beat between the one-second ticks.
                 if self.online.is_active() && self.playback.is_playing {
@@ -159,13 +159,13 @@ impl App {
                 if self.online.is_active() {
                     return self.play_next_online();
                 }
-                if self.samples {
+                if self.demo.on {
                     self.next_track();
                 }
             }
             Message::WindowResized(size) => {
-                self.window_width = size.width;
-                self.window_height = size.height;
+                self.window.width = size.width;
+                self.window.height = size.height;
             }
             Message::SearchChanged(query) => return self.online.query_changed(query),
             Message::SuggestionsLoaded(request, result) => {
@@ -251,9 +251,9 @@ impl App {
             }
             Message::PlayQueue(tracks, index) => return self.online.play_queue(tracks, index),
             Message::PlayAll(tracks, shuffle) => {
-                if shuffle && !self.audio_settings.shuffle {
-                    self.audio_settings.shuffle = true;
-                    self.audio_settings.save();
+                if shuffle && !self.sound.settings.shuffle {
+                    self.sound.settings.shuffle = true;
+                    self.sound.settings.save();
                 }
                 return self.online.play_all(tracks, shuffle);
             }
@@ -267,7 +267,7 @@ impl App {
             Message::Discord(event) => return self.discord_event(event),
             Message::ToggleMini => return self.toggle_mini(),
             Message::MiniEntered(id, size) => {
-                self.mini = Some((id, size));
+                self.window.mini = Some((id, size));
                 return Task::batch([
                     window::resize(id, mini_player::SIZE),
                     window::set_level(id, window::Level::AlwaysOnTop),
@@ -292,9 +292,9 @@ impl App {
             Message::Playlist(event) => return self.playlist_event(event),
             Message::Explore(event) => return self.explore_event(event),
             Message::ToggleAutoplay => {
-                self.audio_settings.autoplay = !self.audio_settings.autoplay;
-                self.audio_settings.save();
-                return self.online.set_autoplay(self.audio_settings.autoplay);
+                self.sound.settings.autoplay = !self.sound.settings.autoplay;
+                self.sound.settings.save();
+                return self.online.set_autoplay(self.sound.settings.autoplay);
             }
             Message::Back => return self.go_back(),
             Message::Forward => return self.go_forward(),
@@ -448,7 +448,7 @@ impl App {
                     .playing_track()
                     .is_some_and(|track| track.id == id)
                 {
-                    self.lyrics = lyrics;
+                    self.words.lyrics = lyrics;
                     self.romanize_lyrics();
                     self.translate_lyrics();
                     self.follow_lyrics();
@@ -478,62 +478,62 @@ impl App {
             Message::LyricLine(index) => self.lyric_clicked(index),
             // With no song, the bar has nothing to jump through.
             Message::Seeking(_) if !self.has_song() => {}
-            Message::Seeking(seconds) => self.seeking = Some(seconds),
+            Message::Seeking(seconds) => self.sound.seeking = Some(seconds),
             Message::SeekDone => {
-                if let Some(seconds) = self.seeking.take() {
+                if let Some(seconds) = self.sound.seeking.take() {
                     self.seek(seconds);
                 }
             }
             Message::VolumeChanged(volume) => {
-                self.audio_settings.volume = volume;
-                self.audio_settings.muted = false;
+                self.sound.settings.volume = volume;
+                self.sound.settings.muted = false;
                 self.online.set_volume(volume);
             }
-            Message::VolumeDone => self.audio_settings.save(),
+            Message::VolumeDone => self.sound.settings.save(),
             Message::VolumeScrolled(delta) => {
-                let notches = volume::notches(&mut self.volume_scroll, delta);
+                let notches = volume::notches(&mut self.sound.volume_scroll, delta);
                 self.step_volume(notches);
             }
             Message::Shortcut(shortcut) => return self.shortcut(shortcut),
             Message::Update(event) => return self.update_event(event),
             Message::ToggleMute => {
-                self.audio_settings.muted = !self.audio_settings.muted;
+                self.sound.settings.muted = !self.sound.settings.muted;
                 self.online
-                    .set_volume(self.audio_settings.effective_volume());
-                self.audio_settings.save();
+                    .set_volume(self.sound.settings.effective_volume());
+                self.sound.settings.save();
             }
             Message::ToggleShuffle => {
-                self.audio_settings.shuffle = !self.audio_settings.shuffle;
-                self.audio_settings.save();
-                return self.online.set_shuffle(self.audio_settings.shuffle);
+                self.sound.settings.shuffle = !self.sound.settings.shuffle;
+                self.sound.settings.save();
+                return self.online.set_shuffle(self.sound.settings.shuffle);
             }
             Message::CycleRepeat => {
-                self.audio_settings.repeat = self.audio_settings.repeat.next();
-                self.audio_settings.save();
-                return self.online.set_repeat(self.audio_settings.repeat);
+                self.sound.settings.repeat = self.sound.settings.repeat.next();
+                self.sound.settings.save();
+                return self.online.set_repeat(self.sound.settings.repeat);
             }
             Message::OpenSettings(tab) => {
                 if tab == crate::settings_view::Tab::Audio {
                     // Headphones may have been plugged in since the screen was last open.
-                    self.audio_devices = self.online.audio_devices();
+                    self.sound.devices = self.online.audio_devices();
                 }
                 self.go_to(Screen::Settings(tab));
             }
             Message::PickTheme(name) => {
-                self.appearance.theme = name;
-                self.appearance.save();
+                self.looks.appearance.theme = name;
+                self.looks.appearance.save();
                 self.apply_appearance();
             }
             Message::PickLanguage(language) => {
                 i18n::apply(language.as_deref());
-                self.appearance.language = language;
-                self.appearance.save();
+                self.looks.appearance.language = language;
+                self.looks.appearance.save();
                 self.romanize_lyrics();
                 return self.retranslate();
             }
             Message::PickAccent(accent) => {
-                self.appearance.accent = accent;
-                self.appearance.save();
+                self.looks.appearance.accent = accent;
+                self.looks.appearance.save();
                 self.apply_appearance();
             }
             Message::SetPlugin(plugin, on) => {
@@ -556,22 +556,22 @@ impl App {
             // Without SponsorBlock's answer the song simply plays whole.
             Message::SegmentsLoaded(_, Err(_)) | Message::NotificationShown => {}
             Message::ReloadThemes => {
-                (self.themes, self.theme_errors) = themes::load_all();
+                (self.looks.themes, self.looks.theme_errors) = themes::load_all();
                 self.apply_appearance();
             }
             Message::AudioChanged(change) => {
-                if self.audio_settings.change(change) {
+                if self.sound.settings.change(change) {
                     self.apply_audio();
                 } else if let audio_settings::AudioChange::Speed(_) = change {
                     // Speed is cheap to change, so it follows the slider while dragging; it is
                     // saved once the slider is let go.
-                    self.audio_error = self.online.apply_audio(&self.audio_settings).err();
+                    self.sound.error = self.online.apply_audio(&self.sound.settings).err();
                 }
             }
             Message::AudioChangeDone => self.apply_audio(),
             Message::AudioOutput(device) => {
-                self.audio_settings.output = device;
-                self.audio_devices = self.online.audio_devices();
+                self.sound.settings.output = device;
+                self.sound.devices = self.online.audio_devices();
                 self.apply_audio();
             }
             Message::OpenOffline(id) => {
@@ -587,8 +587,8 @@ impl App {
 
     /// Applies the audio screen's settings to mpv and saves them.
     fn apply_audio(&mut self) {
-        self.audio_error = self.online.apply_audio(&self.audio_settings).err();
-        self.audio_settings.save();
+        self.sound.error = self.online.apply_audio(&self.sound.settings).err();
+        self.sound.settings.save();
     }
 
     /// The session is lost for good: remember how long it lasted and ask to sign in again,

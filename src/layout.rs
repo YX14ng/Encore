@@ -43,6 +43,18 @@ pub fn visible_columns(width: f32, show_sidebar: bool, show_panel: bool) -> Colu
     }
 }
 
+/// The window: its size, the clock its animations run on, and the mini player.
+pub struct WindowState {
+    pub width: f32,
+    pub height: f32,
+    /// When the app started; the background zoom is measured from here.
+    pub started: std::time::Instant,
+    /// The time of the latest tick or animation frame.
+    pub now: std::time::Instant,
+    /// In the mini player: the window and the size it had before.
+    pub mini: Option<(iced::window::Id, iced::Size)>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

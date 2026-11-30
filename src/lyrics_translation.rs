@@ -122,6 +122,7 @@ impl App {
     pub(crate) fn fetch_translation(&self, video_id: &str) -> Task<Message> {
         let language = i18n::youtube_code();
         let have = self
+            .words
             .translation
             .as_ref()
             .is_some_and(|had| had.video_id == video_id && had.language == language);
@@ -154,26 +155,27 @@ impl App {
             .playing_track()
             .is_some_and(|track| track.id == translation.video_id);
         if playing && translation.language == i18n::youtube_code() {
-            self.translation = Some(translation);
+            self.words.translation = Some(translation);
             self.translate_lyrics();
         }
     }
 
     /// Pairs the translation with the lyrics showing, or drops it when the plugin is off.
     pub(crate) fn translate_lyrics(&mut self) {
-        self.translated = self
+        self.words.translated = self
+            .words
             .translation
             .as_ref()
             .filter(|translation| {
                 self.plugins.translate && translation.language == i18n::youtube_code()
             })
-            .and_then(|translation| aligned(&self.lyrics, &translation.lines));
+            .and_then(|translation| aligned(&self.words.lyrics, &translation.lines));
     }
 
     /// A new song: its translation is not known yet.
     pub(crate) fn forget_translation(&mut self) {
-        self.translation = None;
-        self.translated = None;
+        self.words.translation = None;
+        self.words.translated = None;
     }
 }
 

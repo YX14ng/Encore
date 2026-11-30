@@ -101,6 +101,15 @@ pub fn cover_path(file: &str) -> PathBuf {
         .join(file)
 }
 
+/// The sample songs, which play when nothing from YouTube does (only in tests).
+pub struct Demo {
+    pub tracks: Vec<Track>,
+    /// The sample song showing.
+    pub current: usize,
+    /// Whether the samples play.
+    pub on: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
