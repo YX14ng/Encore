@@ -5,7 +5,9 @@
 //!
 //! Discord's local socket is blocking and may be missing (Discord closed), so a background
 //! thread owns it, reconnects every few seconds, and only ever sees the latest state. Another
-//! thread reads what Discord sends and passes join invites and requests to the app.
+//! thread reads what Discord sends and passes join invites and requests to the app. With
+//! nothing to show (no song, or the plugin off) Encore lets go of Discord and stops looking
+//! for it.
 
 use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -154,7 +156,8 @@ fn worker(receiver: &Receiver<Command>, events: &UnboundedSender<Event>) {
     loop {
         let command = match receiver.recv_timeout(RETRY) {
             Ok(command) => Some(command),
-            Err(RecvTimeoutError::Timeout) if socket.is_some() => continue,
+            // Connected, or nothing to show: nothing to do until the app says something.
+            Err(RecvTimeoutError::Timeout) if socket.is_some() || current.is_none() => continue,
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => {
                 if let Some(mut socket) = socket {
@@ -174,6 +177,10 @@ fn worker(receiver: &Receiver<Command>, events: &UnboundedSender<Event>) {
             None => None,
         };
         if socket.is_none() {
+            if current.is_none() && answer.is_none() {
+                // Discord shows nothing of Encore without a connection.
+                continue;
+            }
             socket = connect(events).ok();
         }
         let Some(stream) = &mut socket else {
@@ -204,6 +211,11 @@ fn worker(receiver: &Receiver<Command>, events: &UnboundedSender<Event>) {
         if result.is_err() {
             // Discord closed: try again later.
             socket = None;
+        } else if current.is_none()
+            && let Some(mut stream) = socket.take()
+        {
+            // Nothing to show any more: let go of Discord until a song plays.
+            let _ = discord_ipc::write_frame(&mut stream, discord_ipc::CLOSE, &json!({}));
         }
     }
 }
