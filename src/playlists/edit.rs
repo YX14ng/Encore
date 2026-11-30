@@ -129,11 +129,13 @@ fn added_entry(response: &Value) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Sends a change once: YouTube may have made a change whose answer timed out, and sending it
+/// again would create a second playlist or add the song twice.
 async fn send(rp: &RustyPipe, endpoint: &str, body: &Value) -> Result<Value, String> {
     let response = rp
         .query()
         .authenticated()
-        .raw(ClientType::DesktopMusic, endpoint, body)
+        .raw_once(ClientType::DesktopMusic, endpoint, body)
         .await
         .map_err(|error| request_error(&error))?;
     serde_json::from_str(&response)
