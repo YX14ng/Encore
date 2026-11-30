@@ -94,7 +94,12 @@ impl Online {
     pub fn new(settings: &AudioSettings) -> Self {
         Self {
             client: youtube::client().ok(),
-            mixer: Mixer::new(settings).ok(),
+            // Tests play nothing out loud; the ones about mpv make a muted one themselves.
+            mixer: if cfg!(test) {
+                None
+            } else {
+                Mixer::new(settings).ok()
+            },
             query: String::new(),
             suggestions: Suggestions::default(),
             status: Status::Idle,

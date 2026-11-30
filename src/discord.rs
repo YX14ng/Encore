@@ -83,7 +83,10 @@ impl Discord {
         if let Ok(mut slot) = EVENTS.lock() {
             *slot = Some(events_receiver);
         }
-        thread::spawn(move || worker(&receiver, &events));
+        // Tests never talk to Discord: what they send goes nowhere.
+        if !cfg!(test) {
+            thread::spawn(move || worker(&receiver, &events));
+        }
         Self { sender, sent: None }
     }
 

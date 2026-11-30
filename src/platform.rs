@@ -19,19 +19,34 @@ pub fn home_dir() -> Option<PathBuf> {
 /// Data that must survive cache cleaning: `$XDG_DATA_HOME/encore` or `~/.local/share/encore`;
 /// `%APPDATA%\Encore` on Windows.
 pub fn data_dir() -> PathBuf {
+    if cfg!(test) {
+        return test_root().join("data");
+    }
     folder("XDG_DATA_HOME", ".local/share", "APPDATA", None)
 }
 
 /// Settings and themes: `$XDG_CONFIG_HOME/encore` or `~/.config/encore`;
 /// `%APPDATA%\Encore\config` on Windows.
 pub fn config_dir() -> PathBuf {
+    if cfg!(test) {
+        return test_root().join("config");
+    }
     folder("XDG_CONFIG_HOME", ".config", "APPDATA", Some("config"))
 }
 
 /// What can be downloaded again: `$XDG_CACHE_HOME/encore` or `~/.cache/encore`;
 /// `%LOCALAPPDATA%\Encore\cache` on Windows.
 pub fn cache_dir() -> PathBuf {
+    if cfg!(test) {
+        return test_root().join("cache");
+    }
     folder("XDG_CACHE_HOME", ".cache", "LOCALAPPDATA", Some("cache"))
+}
+
+/// Where tests keep their files instead: a folder of their own in the system's temporary
+/// one, so no test ever reads or changes the user's settings, session or downloads.
+fn test_root() -> PathBuf {
+    std::env::temp_dir().join(format!("encore-test-{}", std::process::id()))
 }
 
 #[cfg(not(windows))]
