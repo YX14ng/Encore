@@ -2,7 +2,7 @@
 
 use std::f32::consts::TAU;
 
-use iced::widget::image::Handle;
+use crate::picture::Picture;
 
 /// The widest the blurred image gets. Blurring a small image is fast,
 /// and the blur hides the missing detail anyway.
@@ -31,7 +31,7 @@ pub fn backdrop_size(width: u32, height: u32) -> (u32, u32) {
 }
 
 /// Decodes a cover, shrinks it and blurs it. `None` if the bytes are not an image.
-pub fn blurred_backdrop(bytes: &[u8]) -> Option<Handle> {
+pub fn blurred_backdrop(bytes: &[u8]) -> Option<Picture> {
     let cover = image::load_from_memory(bytes).ok()?;
     let (width, height) = backdrop_size(cover.width(), cover.height());
     let blurred = cover
@@ -39,7 +39,7 @@ pub fn blurred_backdrop(bytes: &[u8]) -> Option<Handle> {
         .fast_blur(BLUR_SIGMA)
         .to_rgba8();
 
-    Some(Handle::from_rgba(width, height, blurred.into_raw()))
+    Some(Picture::rgba(width, height, blurred.into_raw()))
 }
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ const COVER_SIZE: f32 = 380.0;
 /// player.
 pub fn view<'a>(
     song: &'a Song,
-    backdrop: Option<&'a image::Handle>,
+    backdrop: Option<&'a crate::picture::Picture>,
     zoom: f32,
     lyrics: Element<'a, Message>,
     video: Option<Element<'a, Message>>,

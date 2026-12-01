@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use iced::widget::image::Handle;
+use crate::picture::Picture;
 use rust_i18n::t;
 
 /// The side of the saved square, in pixels: plenty for the 180 px header on a 2× screen.
@@ -21,11 +21,11 @@ pub fn dir() -> PathBuf {
 }
 
 /// Every saved cover, by playlist id, ready to draw.
-pub fn load() -> HashMap<String, Handle> {
+pub fn load() -> HashMap<String, Picture> {
     load_from(&dir())
 }
 
-fn load_from(dir: &Path) -> HashMap<String, Handle> {
+fn load_from(dir: &Path) -> HashMap<String, Picture> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return HashMap::new();
     };
@@ -39,18 +39,18 @@ fn load_from(dir: &Path) -> HashMap<String, Handle> {
                 .strip_suffix(".png")?
                 .to_string();
             let bytes = std::fs::read(&path).ok()?;
-            is_playlist_id(&id).then(|| (id, Handle::from_bytes(bytes)))
+            is_playlist_id(&id).then(|| (id, Picture::encoded(bytes)))
         })
         .collect()
 }
 
 /// Makes the image at `source` the cover of playlist `id`: cut to a centered square, scaled
 /// to `SIDE` and saved as PNG. Returns the new cover. Slow; run it off the interface thread.
-pub fn save(id: &str, source: &Path) -> Result<Handle, String> {
+pub fn save(id: &str, source: &Path) -> Result<Picture, String> {
     save_in(&dir(), id, source)
 }
 
-fn save_in(dir: &Path, id: &str, source: &Path) -> Result<Handle, String> {
+fn save_in(dir: &Path, id: &str, source: &Path) -> Result<Picture, String> {
     if !is_playlist_id(id) {
         return Err(format!("{id:?} is not a playlist id"));
     }
@@ -86,7 +86,7 @@ fn save_in(dir: &Path, id: &str, source: &Path) -> Result<Handle, String> {
     std::fs::rename(&partial, &path)
         .map_err(|error| t!("playlists.save_failed", error = error).into_owned())?;
     let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-    Ok(Handle::from_bytes(bytes))
+    Ok(Picture::encoded(bytes))
 }
 
 /// Goes back to YouTube's picture for playlist `id`.

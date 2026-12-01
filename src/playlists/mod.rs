@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::effect::Effect;
-use iced::widget::image::Handle;
+use crate::picture::Picture;
 use rust_i18n::t;
 
 use crate::library::Account;
@@ -130,7 +130,7 @@ pub enum Event {
     UseCover,
     CoverSaved {
         id: String,
-        result: Result<Handle, String>,
+        result: Result<Picture, String>,
     },
     ResetCover,
     /// The note shown `serial`-th goes away, unless a newer one replaced it.

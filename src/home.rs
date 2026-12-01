@@ -55,7 +55,7 @@ pub enum Sections<'a> {
 pub fn view<'a>(
     hour: u32,
     width: f32,
-    backdrop: Option<&'a image::Handle>,
+    backdrop: Option<&'a crate::picture::Picture>,
     zoom: f32,
     sections: Sections<'a>,
 ) -> Element<'a, Message> {
@@ -139,7 +139,7 @@ fn personal_recents<'a>(
     Column::with_children(rows).into()
 }
 
-fn hero(hour: u32, backdrop: Option<&image::Handle>, zoom: f32) -> Element<'_, Message> {
+fn hero(hour: u32, backdrop: Option<&crate::picture::Picture>, zoom: f32) -> Element<'_, Message> {
     let background: Element<'_, Message> = match backdrop {
         Some(handle) => image(handle.clone())
             .width(Fill)

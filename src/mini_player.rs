@@ -19,7 +19,7 @@ pub fn view<'a>(
     song: &'a Song,
     playback: &'a Playback,
     controls: Controls,
-    backdrop: Option<&'a image::Handle>,
+    backdrop: Option<&'a crate::picture::Picture>,
 ) -> Element<'a, Message> {
     let cover: Element<'a, Message> = match &song.cover {
         Some(handle) => image(handle.clone())

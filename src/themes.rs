@@ -371,7 +371,7 @@ pub struct Looks {
     /// The most colorful color of the playing song's cover, for the "from cover" accent.
     pub cover_color: Option<Color>,
     /// The playing song's cover, blurred, behind the home greeting and the immersive view.
-    pub backdrop: Option<iced::widget::image::Handle>,
+    pub backdrop: Option<crate::picture::Picture>,
 }
 
 #[cfg(test)]

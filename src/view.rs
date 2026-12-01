@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use iced::widget::{column, container, image, row, stack};
+use iced::widget::{column, container, row, stack};
 use iced::{Element, Fill, Subscription, time, window};
 
 use crate::layout::Panel;
@@ -27,7 +27,7 @@ impl App {
     }
 
     /// The profile photo, once downloaded.
-    pub(crate) fn profile_photo(&self) -> Option<image::Handle> {
+    pub(crate) fn profile_photo(&self) -> Option<crate::picture::Picture> {
         let url = self.profile()?.photo_url.as_deref()?;
         self.online.image(url)
     }

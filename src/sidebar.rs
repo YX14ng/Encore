@@ -276,11 +276,11 @@ pub struct SidebarAccount<'a> {
     /// Who is signed in, for the footer.
     pub profile: Option<&'a Profile>,
     /// The profile photo, once downloaded.
-    pub photo: Option<iced::widget::image::Handle>,
+    pub photo: Option<crate::picture::Picture>,
     /// The user's playlists once signed in; the sample ones are shown otherwise.
     pub playlists: Option<&'a [Tile]>,
     /// The covers the user picked for playlists, by playlist id.
-    pub covers: &'a std::collections::HashMap<String, iced::widget::image::Handle>,
+    pub covers: &'a std::collections::HashMap<String, crate::picture::Picture>,
     /// Whether the selected entry is on screen (Home or a library shelf).
     pub highlight: bool,
 }

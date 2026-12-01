@@ -492,7 +492,7 @@ pub fn account_view<'a>(
     account: &'a Account,
     session: Vec<String>,
     cookie_path: &'a str,
-    photo: Option<iced::widget::image::Handle>,
+    photo: Option<crate::picture::Picture>,
 ) -> Element<'a, Message> {
     let mut content = column![heading(t!("library.account_title"))]
         .spacing(18)

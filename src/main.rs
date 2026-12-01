@@ -47,6 +47,7 @@ mod now_playing;
 mod offline;
 mod online;
 mod palette;
+mod picture;
 mod platform;
 mod playback_log;
 mod player;
@@ -89,7 +90,6 @@ use std::fs;
 use crate::effect::Effect;
 use iced::Theme;
 use iced::time::Instant;
-use iced::widget::image;
 
 use clock::Playback;
 use library::{Account, Shelf};
@@ -578,7 +578,7 @@ fn load_cover(track: &Track) -> CoverLooks {
 
 /// What a cover gives the interface: the blurred background and the accent color.
 /// The blurred background and the accent color of a cover.
-type CoverLooks = (Option<image::Handle>, Option<color::Rgba>);
+type CoverLooks = (Option<crate::picture::Picture>, Option<color::Rgba>);
 
 fn cover_looks(bytes: Option<&[u8]>) -> CoverLooks {
     match bytes {

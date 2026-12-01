@@ -10,7 +10,6 @@ mod suggestions;
 use std::collections::{HashMap, HashSet};
 
 use crate::effect::Effect;
-use iced::widget::image;
 use rust_i18n::t;
 use rustypipe::client::RustyPipe;
 
@@ -60,7 +59,7 @@ pub struct Online {
     searches: u64,
     /// The images downloaded, ready to draw. Their files stay in the disk cache, where
     /// `image_bytes` reads them for the few uses that need the bytes.
-    images: HashMap<String, image::Handle>,
+    images: HashMap<String, crate::picture::Picture>,
     requested_images: HashSet<String>,
     /// The large cover of the song playing, asked for once it starts. Only this one is kept
     /// large; the previous song's is dropped.
@@ -98,7 +97,7 @@ pub struct Online {
     /// The song whose radio autoplay last asked for, so it is asked only once.
     radio_for: Option<String>,
     /// The covers the user picked for playlists, by playlist id.
-    covers: HashMap<String, image::Handle>,
+    covers: HashMap<String, crate::picture::Picture>,
 }
 
 impl Online {
@@ -271,7 +270,7 @@ impl Online {
     pub fn seed_images(&mut self, images: Vec<(String, Vec<u8>)>) {
         for (url, bytes) in images {
             self.images
-                .insert(url.clone(), image::Handle::from_bytes(bytes));
+                .insert(url.clone(), crate::picture::Picture::encoded(bytes));
             self.requested_images.insert(url);
         }
     }
@@ -308,7 +307,8 @@ impl Online {
             .playing_track()
             .is_some_and(|track| track.cover_url.as_deref() == Some(url.as_str()))
             || self.large_cover.as_deref() == Some(url.as_str());
-        self.images.insert(url, image::Handle::from_bytes(bytes));
+        self.images
+            .insert(url, crate::picture::Picture::encoded(bytes));
         playing
     }
 
@@ -485,13 +485,13 @@ impl Online {
     }
 
     /// An image, ready to draw.
-    pub fn image(&self, url: &str) -> Option<image::Handle> {
+    pub fn image(&self, url: &str) -> Option<crate::picture::Picture> {
         self.images.get(url).cloned()
     }
 
     /// The cover to show for the song playing (`url` is its usual one): the large one once it
     /// is downloaded, else the usual one.
-    pub fn playing_cover(&self, url: &str) -> Option<image::Handle> {
+    pub fn playing_cover(&self, url: &str) -> Option<crate::picture::Picture> {
         self.large_cover
             .as_deref()
             .filter(|large| youtube::large_cover(url).as_deref() == Some(*large))
@@ -520,7 +520,7 @@ impl Online {
     }
 
     /// Sets or (with `None`) forgets the cover the user picked for playlist `id`.
-    pub fn set_cover(&mut self, id: String, cover: Option<image::Handle>) {
+    pub fn set_cover(&mut self, id: String, cover: Option<crate::picture::Picture>) {
         match cover {
             Some(cover) => self.covers.insert(id, cover),
             None => self.covers.remove(&id),

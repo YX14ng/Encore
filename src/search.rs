@@ -50,9 +50,9 @@ const FILTERS: [(Filter, &str); 6] = [
 /// Images and playback state that rows and cards need.
 #[derive(Clone, Copy)]
 pub struct Shared<'a> {
-    pub images: &'a HashMap<String, image::Handle>,
+    pub images: &'a HashMap<String, crate::picture::Picture>,
     /// The covers the user picked for playlists, by playlist id.
-    pub covers: &'a HashMap<String, image::Handle>,
+    pub covers: &'a HashMap<String, crate::picture::Picture>,
     /// The song being downloaded before it can play.
     pub loading: Option<&'a str>,
     /// The song that is playing.

@@ -1,7 +1,5 @@
 //! The track shown in the player bar, whether it is sample data or a real search result.
 
-use iced::widget::image;
-
 use crate::mock::{self, Track};
 use crate::youtube::SearchTrack;
 
@@ -12,7 +10,7 @@ pub struct Song {
     /// The artists one by one, when known (see `SearchTrack::artists`).
     pub artists: Vec<String>,
     pub album: String,
-    pub cover: Option<image::Handle>,
+    pub cover: Option<crate::picture::Picture>,
     /// The cover as a `file://` URL, for the desktop's media controls (MPRIS).
     pub art_url: Option<String>,
 }
@@ -51,7 +49,9 @@ impl Song {
             artist: track.artist.clone(),
             artists: Vec::new(),
             album: track.album.clone(),
-            cover: Some(image::Handle::from_path(mock::cover_path(&track.cover))),
+            cover: Some(crate::picture::Picture::file(mock::cover_path(
+                &track.cover,
+            ))),
             art_url: Some(format!(
                 "file://{}",
                 mock::cover_path(&track.cover).display()
@@ -60,7 +60,7 @@ impl Song {
     }
 
     /// A track from YouTube Music, with its cover if it was already downloaded.
-    pub fn from_search(track: &SearchTrack, cover: Option<image::Handle>) -> Self {
+    pub fn from_search(track: &SearchTrack, cover: Option<crate::picture::Picture>) -> Self {
         Self {
             title: track.title.clone(),
             artist: track.artist.clone(),
