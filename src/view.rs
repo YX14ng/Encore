@@ -61,29 +61,6 @@ impl App {
         layout::center_width(self.window.width, columns)
     }
 
-    /// Whether something moves with the song between its seconds: synced lyrics or the video
-    /// on screen, the immersive view (its slow zoom, the visualizer), or a crossfade.
-    fn follows_the_song(&self) -> bool {
-        if self.online.is_fading() || self.immersive {
-            return true;
-        }
-        if self.window.mini.is_some() {
-            return false;
-        }
-        let lyrics_shown = match self.page {
-            Some(page) => page.tab == crate::now_playing::Tab::Lyrics,
-            None => {
-                let columns = layout::visible_columns(
-                    self.window.width,
-                    self.show_sidebar,
-                    self.panel.is_some(),
-                );
-                self.panel == Some(Panel::Lyrics) && columns.panel
-            }
-        };
-        self.video.on || (lyrics_shown && !self.words.lyrics.synced().is_empty())
-    }
-
     /// The whole window: sidebar, center column and lyrics, or the immersive view.
     pub(crate) fn view(&self) -> Element<'_, Message> {
         use chrono::Timelike;
@@ -372,70 +349,48 @@ impl App {
 
     /// The clock while playing, animation frames while something moves, window resizes and,
     /// in the immersive view, the Escape key.
+    /// The timers and listeners `wants` asks for, as iced subscriptions.
     pub(crate) fn subscription(&self) -> Subscription<Message> {
-        let resize = window::resize_events().map(|(_id, size)| Message::WindowResized(size.into()));
-        // Escape closes a song's menu, else leaves the immersive view, else closes the now
-        // playing page.
-        let escape = if self.song_menu.is_some() {
+        let wants = self.wants();
+        let escape = if wants.escape.is_some() {
             iced::keyboard::listen().filter_map(|event| match event {
                 iced::keyboard::Event::KeyPressed {
                     key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
                     ..
-                } => Some(Message::SongMenu(crate::song_menu::Event::Close)),
-                _ => None,
-            })
-        } else if self.immersive {
-            iced::keyboard::listen().filter_map(|event| match event {
-                iced::keyboard::Event::KeyPressed {
-                    key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
-                    ..
-                } => Some(Message::ExitImmersive),
-                _ => None,
-            })
-        } else if self.page.is_some() {
-            iced::keyboard::listen().filter_map(|event| match event {
-                iced::keyboard::Event::KeyPressed {
-                    key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
-                    ..
-                } => Some(Message::NowPlaying(crate::now_playing::Event::Close)),
+                } => Some(Message::Escape),
                 _ => None,
             })
         } else {
             Subscription::none()
         };
-        let resize = Subscription::batch([
-            resize,
+        let together = match wants.together {
+            Some(together::Link::Host(config)) => {
+                Subscription::run_with(config, together::host::run).map(together::Event::Host)
+            }
+            Some(together::Link::Guest(config)) => {
+                Subscription::run_with(config, together::guest::run).map(together::Event::Guest)
+            }
+            None => Subscription::none(),
+        };
+        let frames = match wants.frames.map(|rate| (rate, rate.interval())) {
+            Some((_, Some(interval))) => time::every(interval).map(Message::Frame),
+            Some((_, None)) => window::frames().map(Message::Frame),
+            None => Subscription::none(),
+        };
+        let tick = if wants.tick {
+            time::every(Duration::from_secs(1)).map(Message::Tick)
+        } else {
+            Subscription::none()
+        };
+        Subscription::batch([
+            window::resize_events().map(|(_id, size)| Message::WindowResized(size.into())),
             escape,
             iced::keyboard::listen().filter_map(crate::shortcuts::from_key),
             Subscription::run(media_keys::events),
             Subscription::run(discord::events),
-            self.together.subscription().map(Message::Together),
-        ]);
-
-        // While something slides (the lyrics, the now playing page) a frame for each one the
-        // screen draws, so the motion is even; a fixed timer would land a step on one screen
-        // frame and two steps on the next. Otherwise about 30 a second keep the lyrics, the
-        // video and crossfades on time, and nothing at all when nothing moves.
-        let sliding = self.words.scroll.is_moving(self.window.now)
-            || self.page_sliding()
-            || self.words.browse.is_some();
-        // With nothing that follows the song on screen, a few a second still notice soon that
-        // mpv went on into the next song.
-        let frames = if sliding {
-            window::frames().map(Message::Frame)
-        } else if self.follows_the_song() {
-            time::every(Duration::from_millis(33)).map(Message::Frame)
-        } else {
-            time::every(Duration::from_millis(250)).map(Message::Frame)
-        };
-
-        if self.playback.is_playing {
-            let tick = time::every(Duration::from_secs(1)).map(Message::Tick);
-            Subscription::batch([tick, frames, resize])
-        } else if sliding || (self.immersive && self.visualizer.is_showing()) {
-            Subscription::batch([frames, resize])
-        } else {
-            resize
-        }
+            together.map(Message::Together),
+            frames,
+            tick,
+        ])
     }
 }

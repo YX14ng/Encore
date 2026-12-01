@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use iced::futures::{SinkExt, Stream, channel::mpsc};
+use futures::{SinkExt, Stream, channel::mpsc};
 use rust_i18n::t;
 use tokio::io::BufReader;
 use tokio::net::TcpStream;
@@ -38,7 +38,7 @@ pub enum Event {
 /// Joins the session in `config` and follows it until it ends or the subscription stops.
 pub fn run(config: &Config) -> impl Stream<Item = Event> + use<> {
     let config = config.clone();
-    iced::stream::channel(16, async move |mut output: mpsc::Sender<Event>| {
+    crate::streams::channel(16, async move |mut output: mpsc::Sender<Event>| {
         let reason = follow(&config, &mut output).await;
         let _ = output.send(Event::Ended(reason)).await;
     })

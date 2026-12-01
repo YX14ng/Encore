@@ -73,6 +73,7 @@ mod song_menu;
 mod song_order;
 mod sponsorblock;
 mod store;
+mod streams;
 mod theme;
 mod themes;
 mod together;
@@ -84,6 +85,7 @@ mod view;
 mod virtual_list;
 mod visualizer;
 mod volume;
+mod wants;
 mod youtube;
 
 use std::fs;
@@ -363,6 +365,8 @@ enum Message {
     LyricsLoaded(String, Lyrics),
     TranslationLoaded(lyrics_translation::Translation),
     ToggleImmersive,
+    /// Escape: closes what `App::wants` says it closes now.
+    Escape,
     ExitImmersive,
     MediaKey(media_keys::MediaKey),
     LastFm(scrobbler::Event),

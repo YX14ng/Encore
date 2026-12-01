@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use iced::futures::{SinkExt, Stream, channel::mpsc};
+use futures::{SinkExt, Stream, channel::mpsc};
 use rust_i18n::t;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -95,7 +95,7 @@ pub fn worth_sending(last: &State, since: Duration, new: &State) -> bool {
 /// Runs the server for `config` until the subscription stops.
 pub fn run(config: &Config) -> impl Stream<Item = Event> + use<> {
     let config = config.clone();
-    iced::stream::channel(16, async move |mut output: mpsc::Sender<Event>| {
+    crate::streams::channel(16, async move |mut output: mpsc::Sender<Event>| {
         let listener = match bind(config.port).await {
             Ok(listener) => listener,
             Err(error) => {

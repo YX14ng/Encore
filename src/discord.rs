@@ -17,8 +17,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use discord_rich_presence::activity::{
     Activity, ActivityType, Assets, Party, Secrets, StatusDisplayType, Timestamps,
 };
-use iced::futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
-use iced::futures::{Stream, StreamExt, stream};
+use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use futures::{Stream, StreamExt, stream};
 use serde_json::json;
 
 use crate::Message;

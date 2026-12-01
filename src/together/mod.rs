@@ -10,7 +10,6 @@ mod view;
 
 use std::time::Instant;
 
-use iced::Subscription;
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 
@@ -171,25 +170,31 @@ impl Together {
         })
     }
 
-    /// The server or the connection to the host, while a session runs.
-    pub fn subscription(&self) -> Subscription<Event> {
+    /// The server or the connection to the host that runs while a session does.
+    pub fn link(&self) -> Option<Link> {
         match &self.session {
-            Session::Hosting { config, .. } => {
-                Subscription::run_with(config.clone(), host::run).map(Event::Host)
-            }
+            Session::Hosting { config, .. } => Some(Link::Host(config.clone())),
             Session::Joining(config) | Session::Listening { config, .. } => {
-                Subscription::run_with(config.clone(), guest::run).map(Event::Guest)
+                Some(Link::Guest(config.clone()))
             }
-            Session::Off | Session::FindingAddress { .. } => Subscription::none(),
+            Session::Off | Session::FindingAddress { .. } => None,
         }
     }
+}
+
+/// The server Encore runs, or the connection it keeps to a host: the front-end runs its
+/// stream (`host::run` or `guest::run`) for as long as the link stays the same.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Link {
+    Host(host::Config),
+    Guest(guest::Config),
 }
 
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
-    use iced::futures::{Stream, StreamExt};
+    use futures::{Stream, StreamExt};
 
     use super::protocol::{State, Track};
     use super::*;

@@ -342,6 +342,11 @@ impl App {
                     MediaKey::Play | MediaKey::Pause => Effect::none(),
                 };
             }
+            Message::Escape => {
+                if let Some(message) = self.wants().escape {
+                    return self.update(message);
+                }
+            }
             Message::ToggleImmersive => return self.set_immersive(!self.immersive),
             Message::ExitImmersive => return self.set_immersive(false),
             Message::LastFm(event) => return self.lastfm.event(event),
