@@ -333,7 +333,7 @@ impl App {
         let line = lyrics::current_line(self.words.lyrics.synced(), self.position_ms()).unwrap_or(0)
             as f32;
         if line != self.words.scroll.value() {
-            self.words.scroll.go_mut(line, self.window.now);
+            self.words.scroll.go_to(line, self.window.now);
         }
     }
 

@@ -357,11 +357,9 @@ impl App {
     /// The lyrics in `style`, scrolled to the current line.
     pub(crate) fn lyrics_view(&self, style: lyrics::Style) -> Element<'_, Message> {
         let current = lyrics::current_line(self.words.lyrics.synced(), self.position_ms());
-        let scroll = self.browsed_line().unwrap_or_else(|| {
-            self.words
-                .scroll
-                .interpolate_with(|line| line, self.window.now)
-        });
+        let scroll = self
+            .browsed_line()
+            .unwrap_or_else(|| self.words.scroll.at(self.window.now));
         lyrics::view(
             &self.words.lyrics,
             self.words.romanized.as_deref(),
@@ -418,7 +416,7 @@ impl App {
         // screen draws, so the motion is even; a fixed timer would land a step on one screen
         // frame and two steps on the next. Otherwise about 30 a second keep the lyrics, the
         // video and crossfades on time, and nothing at all when nothing moves.
-        let sliding = self.words.scroll.is_animating(self.window.now)
+        let sliding = self.words.scroll.is_moving(self.window.now)
             || self.page_sliding()
             || self.words.browse.is_some();
         // With nothing that follows the song on screen, a few a second still notice soon that

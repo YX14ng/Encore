@@ -56,9 +56,10 @@ impl App {
             return;
         }
         let now = self.window.now;
-        let mut browse = self.words.browse.unwrap_or_else(|| {
-            Browse::new(self.words.scroll.interpolate_with(|line| line, now), now)
-        });
+        let mut browse = self
+            .words
+            .browse
+            .unwrap_or_else(|| Browse::new(self.words.scroll.at(now), now));
         browse.target = (browse.target + lines).clamp(0.0, (count - 1) as f32);
         browse.since = now;
         self.words.browse = Some(browse);
@@ -118,7 +119,7 @@ pub struct Words {
     /// on.
     pub translated: Option<Vec<String>>,
     /// The lyric line the panel is scrolled to, animated when it changes.
-    pub scroll: iced::animation::Animation<f32>,
+    pub scroll: crate::glide::Glide,
     /// Where the user scrolled the lyrics by hand (a line index) and when; `None` follows the
     /// song.
     pub browse: Option<Browse>,

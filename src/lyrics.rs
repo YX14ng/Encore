@@ -3,10 +3,9 @@
 
 use iced::font::Weight;
 use iced::gradient::Linear;
-use std::time::Duration;
 
 use crate::geometry::Scroll;
-use iced::animation::{Animation, Easing};
+use crate::glide::Glide;
 use iced::widget::{Column, button, column, container, mouse_area, scrollable, space, stack, text};
 use iced::{Color, Degrees, Element, Fill, Font, mouse};
 use rust_i18n::t;
@@ -145,11 +144,9 @@ fn fraction_to_millis(fraction: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
-/// The animation that scrolls synced lyrics from line to line.
-pub fn scroll_animation(line: f32) -> Animation<f32> {
-    Animation::new(line)
-        .duration(Duration::from_millis(500))
-        .easing(Easing::EaseOutCubic)
+/// The glide that scrolls synced lyrics from line to line.
+pub fn scroll_animation(line: f32) -> Glide {
+    Glide::at_rest(line)
 }
 
 /// How many lines a turn of the wheel (or a swipe on a touchpad) moves synced lyrics drawn in

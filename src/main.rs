@@ -24,6 +24,7 @@ mod download;
 mod effect;
 mod explore;
 mod geometry;
+mod glide;
 mod gpu;
 mod home;
 mod http;
