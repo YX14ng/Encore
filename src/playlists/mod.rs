@@ -9,7 +9,7 @@ mod view;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use iced::Task;
+use crate::effect::Effect;
 use iced::widget::image::Handle;
 use rust_i18n::t;
 
@@ -138,7 +138,7 @@ pub enum Event {
 }
 
 impl App {
-    pub(crate) fn playlist_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn playlist_event(&mut self, event: Event) -> Effect {
         match event {
             Event::OpenNew => self.dialog = Some(Dialog::new_playlist(None)),
             Event::OpenAddTo(song) => {
@@ -203,7 +203,7 @@ impl App {
                 let Some(client) = self.account_client() else {
                     return self.show_toast(t!("playlists.sign_in_to_change").into_owned());
                 };
-                return Task::perform(
+                return Effect::perform(
                     edit::remove(client, id.clone(), song_id.clone(), entry),
                     move |result| {
                         Message::Playlist(Event::Removed {
@@ -233,7 +233,7 @@ impl App {
                 }
             }
             Event::BrowseCover => {
-                return Task::perform(covers::pick(), |path| {
+                return Effect::perform(covers::pick(), |path| {
                     Message::Playlist(Event::CoverPicked(path))
                 });
             }
@@ -283,7 +283,7 @@ impl App {
                 }
             }
         }
-        Task::none()
+        Effect::none()
     }
 
     /// The YouTube client, when someone is signed in.
@@ -293,7 +293,7 @@ impl App {
             .flatten()
     }
 
-    fn create_playlist(&mut self) -> Task<Message> {
+    fn create_playlist(&mut self) -> Effect {
         let client = self.account_client();
         let Some(Dialog::New {
             name,
@@ -303,25 +303,25 @@ impl App {
             error,
         }) = &mut self.dialog
         else {
-            return Task::none();
+            return Effect::none();
         };
         if *busy {
-            return Task::none();
+            return Effect::none();
         }
         let title = name.trim().to_string();
         if title.is_empty() {
             *error = Some(t!("playlists.name_needed").into_owned());
-            return Task::none();
+            return Effect::none();
         }
         let Some(client) = client else {
             *error = Some(t!("playlists.sign_in_to_make").into_owned());
-            return Task::none();
+            return Effect::none();
         };
         *busy = true;
         *error = None;
         let songs: Vec<String> = song.iter().map(|song| song.id.clone()).collect();
         let with_song = !songs.is_empty();
-        Task::perform(
+        Effect::perform(
             edit::create(client, title.clone(), *privacy, songs),
             move |result| {
                 Message::Playlist(Event::Created {
@@ -340,14 +340,14 @@ impl App {
         title: String,
         with_song: bool,
         result: Result<String, String>,
-    ) -> Task<Message> {
+    ) -> Effect {
         let id = match result {
             Ok(id) => id,
             Err(error) => {
                 return match &mut self.dialog {
                     Some(dialog @ Dialog::New { .. }) => {
                         dialog.fail(error);
-                        Task::none()
+                        Effect::none()
                     }
                     _ => self.show_toast(error),
                 };
@@ -355,7 +355,7 @@ impl App {
         };
         self.dialog = None;
         let Account::SignedIn(data) = &mut self.account else {
-            return Task::none();
+            return Effect::none();
         };
         let subtitle = data.profile.as_ref().map_or_else(
             || t!("playlists.tile_subtitle"),
@@ -380,29 +380,29 @@ impl App {
         if with_song {
             self.show_toast(t!("playlists.added_to", title = title).into_owned())
         } else {
-            Task::batch([
+            Effect::batch([
                 self.select(NavItem::Playlist(0)),
                 self.show_toast(t!("playlists.created", title = title).into_owned()),
             ])
         }
     }
 
-    fn add_to_playlist(&mut self, id: String, title: String) -> Task<Message> {
+    fn add_to_playlist(&mut self, id: String, title: String) -> Effect {
         let client = self.account_client();
         let Some(Dialog::AddTo { song, busy, error }) = &mut self.dialog else {
-            return Task::none();
+            return Effect::none();
         };
         if *busy {
-            return Task::none();
+            return Effect::none();
         }
         let Some(client) = client else {
             *error = Some(t!("playlists.sign_in_to_add").into_owned());
-            return Task::none();
+            return Effect::none();
         };
         *busy = true;
         *error = None;
         let song = song.clone();
-        Task::perform(
+        Effect::perform(
             edit::add(client, id.clone(), song.id.clone()),
             move |result| {
                 Message::Playlist(Event::Added {
@@ -416,7 +416,7 @@ impl App {
     }
 
     /// Saves the image in the cover dialog as the playlist's cover, off the interface thread.
-    fn use_cover(&mut self) -> Task<Message> {
+    fn use_cover(&mut self) -> Effect {
         let Some(Dialog::Cover {
             id,
             path,
@@ -425,18 +425,18 @@ impl App {
             ..
         }) = &mut self.dialog
         else {
-            return Task::none();
+            return Effect::none();
         };
         let typed = path.trim();
         if typed.is_empty() {
             *error = Some(t!("playlists.pick_image").into_owned());
-            return Task::none();
+            return Effect::none();
         }
         let source = expand_home(typed);
         *busy = true;
         *error = None;
         let id = id.clone();
-        Task::perform(
+        Effect::perform(
             {
                 let id = id.clone();
                 async move {
@@ -455,20 +455,20 @@ impl App {
     }
 
     /// Shows `message` at the bottom for a few seconds.
-    pub(crate) fn show_toast(&mut self, message: String) -> Task<Message> {
+    pub(crate) fn show_toast(&mut self, message: String) -> Effect {
         // Likes and playlist changes fail this way when YouTube refuses the session.
         let rejected = if message.contains(&edit::session_expired()) {
             self.session_rejected()
         } else {
-            Task::none()
+            Effect::none()
         };
         let serial = self.toast.as_ref().map_or(0, |(serial, _)| serial + 1);
         self.toast = Some((serial, message));
         // The timer is made inside the task, where Tokio's runtime is.
-        let done = Task::perform(async { tokio::time::sleep(TOAST_TIME).await }, move |()| {
+        let done = Effect::perform(async { tokio::time::sleep(TOAST_TIME).await }, move |()| {
             Message::Playlist(Event::ToastDone(serial))
         });
-        Task::batch([rejected, done])
+        Effect::batch([rejected, done])
     }
 
     /// The signed-in user's own playlists, which songs can be added to.

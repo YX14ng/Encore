@@ -60,9 +60,9 @@ pub struct Visualizer {
 
 impl Visualizer {
     /// Starts measuring `path`, the file of song `id`.
-    pub fn analyze(&mut self, id: String, path: PathBuf) -> iced::Task<Message> {
+    pub fn analyze(&mut self, id: String, path: PathBuf) -> crate::effect::Effect {
         self.song = Some((id.clone(), None));
-        iced::Task::perform(measure(path), move |spectrum| {
+        crate::effect::Effect::perform(measure(path), move |spectrum| {
             Message::Visualizer(Event::Analyzed(id.clone(), spectrum.map(Arc::new)))
         })
     }

@@ -9,7 +9,7 @@ mod places;
 mod playback;
 mod signing;
 
-use iced::{Task, window};
+use crate::effect::Effect;
 use rust_i18n::t;
 
 use crate::library::Account;
@@ -23,14 +23,14 @@ use crate::{App, Message, Screen, audio_settings, discord, i18n, mini_player, se
 impl App {
     /// Applies one message to the state and returns the work it starts (downloads, requests),
     /// then tells the desktop's media controls what is playing.
-    pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
+    pub(crate) fn update(&mut self, message: Message) -> Effect {
         let task = self.handle(message);
         self.arrange_songs();
         self.show_loading_song();
         self.publish_media();
         // The covers of the song in the player and the next ones, wherever they came from.
         let covers = self.online.fetch_queue_covers();
-        Task::batch([task, covers])
+        Effect::batch([task, covers])
     }
 
     /// Tells the desktop's media controls (MPRIS) and Discord about the song and the playback
@@ -65,7 +65,7 @@ impl App {
         );
     }
 
-    pub(crate) fn handle(&mut self, message: Message) -> Task<Message> {
+    pub(crate) fn handle(&mut self, message: Message) -> Effect {
         match message {
             // Nothing to play or pause before a song is picked.
             Message::TogglePlay if !self.has_song() => {}
@@ -81,7 +81,7 @@ impl App {
             }
             Message::Tick(now) => {
                 self.window.now = now;
-                let mut scrobble = Task::none();
+                let mut scrobble = Effect::none();
                 if self.playback.is_playing
                     && self.sound.settings.repeat != Repeat::One
                     && let Some((track, prefetch)) = self.online.crossfade(
@@ -91,7 +91,7 @@ impl App {
                     )
                 {
                     let started = self.song_started(track);
-                    return Task::batch([prefetch, started]);
+                    return Effect::batch([prefetch, started]);
                 }
                 if let Some(started) = self.went_on() {
                     return started;
@@ -119,7 +119,7 @@ impl App {
                     self.playback.tick();
                 }
                 self.follow_lyrics();
-                return Task::batch([scrobble, self.follow_host()]);
+                return Effect::batch([scrobble, self.follow_host()]);
             }
             Message::Frame(now) => {
                 self.window.now = now;
@@ -189,14 +189,14 @@ impl App {
                     Ok(bytes) if self.offline.wants_image(&url) => {
                         crate::offline::save_image(url.clone(), bytes.clone())
                     }
-                    _ => Task::none(),
+                    _ => Effect::none(),
                 };
                 let looks = if self.online.image_fetched(url.clone(), bytes) {
                     self.show_cover(&url)
                 } else {
-                    Task::none()
+                    Effect::none()
                 };
-                return Task::batch([keep, looks]);
+                return Effect::batch([keep, looks]);
             }
             Message::CoverLooked(url, looks) => {
                 if self.shows_cover_of(&url) {
@@ -206,7 +206,7 @@ impl App {
             Message::OpenTile(tile) => {
                 self.go_to(Screen::Collection);
                 let check = self.check_download(&tile);
-                return Task::batch([self.online.open(tile), check]);
+                return Effect::batch([self.online.open(tile), check]);
             }
             // An answer about a collection left before it loaded.
             Message::CollectionLoaded(id, _) if !self.online.take_opening(&id) => {}
@@ -214,12 +214,12 @@ impl App {
                 let shown = self.online.collection_loaded(Ok(opened.collection));
                 let more = opened
                     .more
-                    .map_or_else(Task::none, |more| self.online.load_more(more));
-                return Task::batch([shown, more]);
+                    .map_or_else(Effect::none, |more| self.online.load_more(more));
+                return Effect::batch([shown, more]);
             }
             Message::CollectionRefreshed(Ok(fresh)) => {
                 let refreshed = self.online.collection_refreshed(fresh);
-                return Task::batch([refreshed, self.fetch_covers_in_sight()]);
+                return Effect::batch([refreshed, self.fetch_covers_in_sight()]);
             }
             // The copy that is shown stays.
             Message::CollectionRefreshed(Err(_)) => {}
@@ -232,7 +232,7 @@ impl App {
                     && let Some(more) = more
                 {
                     let next = self.online.load_more(more);
-                    return Task::batch([next, self.fetch_covers_in_sight()]);
+                    return Effect::batch([next, self.fetch_covers_in_sight()]);
                 }
                 return self.fetch_covers_in_sight();
             }
@@ -263,12 +263,9 @@ impl App {
             Message::Together(event) => return self.together_event(event),
             Message::Discord(event) => return self.discord_event(event),
             Message::ToggleMini => return self.toggle_mini(),
-            Message::MiniEntered(id, size) => {
-                self.window.mini = Some((id, size));
-                return Task::batch([
-                    window::resize(id, mini_player::SIZE),
-                    window::set_level(id, window::Level::AlwaysOnTop),
-                ]);
+            Message::MiniEntered(size) => {
+                self.window.mini = Some(size);
+                return Effect::Window(crate::effect::WindowOp::Shrink(mini_player::SIZE.into()));
             }
             Message::PlayTop => {
                 let (opens, task) = self.online.play_top();
@@ -342,7 +339,7 @@ impl App {
                     MediaKey::Pause if playing => self.handle(Message::TogglePlay),
                     MediaKey::Next => self.handle(Message::Next),
                     MediaKey::Previous => self.handle(Message::Previous),
-                    MediaKey::Play | MediaKey::Pause => Task::none(),
+                    MediaKey::Play | MediaKey::Pause => Effect::none(),
                 };
             }
             Message::ToggleImmersive => return self.set_immersive(!self.immersive),
@@ -450,7 +447,7 @@ impl App {
                 self.apply_audio();
             }
         }
-        Task::none()
+        Effect::none()
     }
 
     /// Applies the audio screen's settings to mpv and saves them.

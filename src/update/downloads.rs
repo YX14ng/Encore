@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use iced::Task;
+use crate::effect::Effect;
 use rust_i18n::t;
 
 use crate::offline::{self, Event, FolderStatus, Offline};
@@ -11,7 +11,7 @@ use crate::youtube::{self, Collection, Tile};
 use crate::{App, Message, download};
 
 impl App {
-    pub(super) fn downloads_event(&mut self, event: Event) -> Task<Message> {
+    pub(super) fn downloads_event(&mut self, event: Event) -> Effect {
         match event {
             Event::Download(collection) => return self.download_collection(collection),
             Event::ListReady(shown, whole) => {
@@ -46,18 +46,18 @@ impl App {
                 if let Some(collection) = self.offline.get(&id).cloned() {
                     self.go_to(crate::Screen::Collection);
                     let check = self.check_download(&tile_of(&collection));
-                    return Task::batch([self.online.show_collection(collection), check]);
+                    return Effect::batch([self.online.show_collection(collection), check]);
                 }
             }
         }
-        Task::none()
+        Effect::none()
     }
 }
 
 /// Asks the user for a folder to keep the downloads in.
-pub(super) fn pick_folder() -> Task<Message> {
+pub(super) fn pick_folder() -> Effect {
     let title = t!("audio.download_folder").into_owned();
-    Task::perform(
+    Effect::perform(
         async move {
             rfd::AsyncFileDialog::new()
                 .set_title(title)
@@ -83,12 +83,12 @@ pub(super) fn tile_of(collection: &Collection) -> Tile {
 impl App {
     /// Download pressed: every page of a playlist is fetched first, so a long one downloads
     /// whole even when only its first songs had loaded on screen.
-    pub(super) fn download_collection(&mut self, collection: Collection) -> Task<Message> {
+    pub(super) fn download_collection(&mut self, collection: Collection) -> Effect {
         // While the downloads move, a new one would write its list into the old folder.
         if self.offline.state(&collection.id) != offline::State::NotDownloaded
             || self.download_folder.moving
         {
-            return Task::none();
+            return Effect::none();
         }
         let Some(client) = self.online.client() else {
             let task = self.offline.start(collection);
@@ -96,47 +96,47 @@ impl App {
         };
         self.offline.prepare(&collection.id);
         let tile = tile_of(&collection);
-        Task::perform(youtube::open_whole(client, tile), move |whole| {
+        Effect::perform(youtube::open_whole(client, tile), move |whole| {
             Message::Downloads(Event::ListReady(collection.clone(), whole))
         })
     }
 
     /// A downloaded playlist was opened: its song list is fetched again to see whether it
     /// changed on YouTube Music, which turns its Download button into Update.
-    pub(crate) fn check_download(&self, tile: &Tile) -> Task<Message> {
+    pub(crate) fn check_download(&self, tile: &Tile) -> Effect {
         if !self.offline.wants_check(&tile.id, tile.kind) {
-            return Task::none();
+            return Effect::none();
         }
         let Some(client) = self.online.client() else {
-            return Task::none();
+            return Effect::none();
         };
         let id = tile.id.clone();
-        Task::perform(youtube::open_whole(client, tile.clone()), move |fresh| {
+        Effect::perform(youtube::open_whole(client, tile.clone()), move |fresh| {
             Message::Downloads(Event::Checked(id.clone(), fresh))
         })
     }
 
     /// Moves the downloads to `folder` (`None` is Encore's own), then keeps them there.
-    pub(super) fn move_downloads(&mut self, folder: Option<PathBuf>) -> Task<Message> {
+    pub(super) fn move_downloads(&mut self, folder: Option<PathBuf>) -> Effect {
         if self.download_folder.moving {
-            return Task::none();
+            return Effect::none();
         }
         if self.offline.is_busy() {
             self.download_folder.error = Some(t!("audio.download_folder_busy").into_owned());
-            return Task::none();
+            return Effect::none();
         }
         let from = download::offline_dir();
         let to = folder.clone().unwrap_or_else(download::default_offline_dir);
         if to == from {
             self.download_folder.error = None;
             self.keep_downloads_in(folder);
-            return Task::none();
+            return Effect::none();
         }
         self.download_folder = FolderStatus {
             moving: true,
             error: None,
         };
-        Task::perform(offline::move_downloads(from, to), move |result| {
+        Effect::perform(offline::move_downloads(from, to), move |result| {
             Message::Downloads(Event::FolderMoved(folder.clone(), result))
         })
     }

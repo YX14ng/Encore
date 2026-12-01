@@ -11,7 +11,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use iced::Task;
+use crate::effect::Effect;
 use rust_i18n::t;
 use rustypipe::client::{ClientType, RustyPipe};
 use serde_json::{Value, json};
@@ -128,10 +128,10 @@ pub async fn set(rp: RustyPipe, id: String, rating: Rating) -> Result<(), String
 impl App {
     /// Lights the buttons for `track`, which just started. With the plugin on, a song
     /// disliked before is skipped instead: the returned task plays the next one.
-    pub(crate) fn show_rating(&mut self, track: &SearchTrack) -> Option<Task<Message>> {
+    pub(crate) fn show_rating(&mut self, track: &SearchTrack) -> Option<Effect> {
         self.rating = self.rating_of(&track.id);
         (self.rating == Rating::Dislike && self.plugins.skip_disliked).then(|| {
-            Task::batch([
+            Effect::batch([
                 self.handle(Message::Next),
                 self.show_toast(t!("rating.skipped", title = track.title).into_owned()),
             ])
@@ -155,11 +155,11 @@ impl App {
         self.rating_client().is_some() && self.online.playing_track().is_some()
     }
 
-    pub(crate) fn rating_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn rating_event(&mut self, event: Event) -> Effect {
         match event {
             Event::Pressed(pressed) => match self.online.playing_track().cloned() {
                 Some(track) => self.rate(track, pressed),
-                None => Task::none(),
+                None => Effect::none(),
             },
             Event::RateSong(track, pressed) => self.rate(track, pressed),
             Event::Saved {
@@ -170,7 +170,7 @@ impl App {
             } => match result {
                 Ok(()) => {
                     self.keep_rating(&track, rating);
-                    Task::none()
+                    Effect::none()
                 }
                 Err(error) => {
                     if self.is_playing(&track.id) {
@@ -186,9 +186,9 @@ impl App {
 
     /// Rates `track` and tells YouTube; for the playing song the button lights at once, and
     /// disliking it skips it with the plugin on.
-    fn rate(&mut self, track: SearchTrack, pressed: Rating) -> Task<Message> {
+    fn rate(&mut self, track: SearchTrack, pressed: Rating) -> Effect {
         let Some(client) = self.rating_client() else {
-            return Task::none();
+            return Effect::none();
         };
         let playing = self.is_playing(&track.id);
         let previous = if playing {
@@ -200,7 +200,7 @@ impl App {
         if playing {
             self.rating = rating;
         }
-        let saved = Task::perform(set(client, track.id.clone(), rating), move |result| {
+        let saved = Effect::perform(set(client, track.id.clone(), rating), move |result| {
             Message::Rating(Event::Saved {
                 track: track.clone(),
                 rating,
@@ -209,7 +209,7 @@ impl App {
             })
         });
         if playing && rating == Rating::Dislike && self.plugins.skip_disliked {
-            return Task::batch([saved, self.handle(Message::Next)]);
+            return Effect::batch([saved, self.handle(Message::Next)]);
         }
         saved
     }

@@ -1,7 +1,7 @@
 //! Playing songs: the queue, downloading the next song so it follows with no gap (or fades in),
 //! autoplay's similar songs, and mpv through the mixer.
 
-use iced::Task;
+use crate::effect::Effect;
 use rust_i18n::t;
 
 use super::{Online, Poll};
@@ -20,7 +20,7 @@ use crate::youtube::{self, SearchTrack, TopResult};
 /// What became of a song's download.
 pub enum Ready {
     /// It plays; the task downloads the song after it.
-    Started(SearchTrack, Task<Message>),
+    Started(SearchTrack, Effect),
     /// It cannot be played (gone from YouTube, no connection).
     Failed {
         index: usize,
@@ -52,7 +52,7 @@ fn not_opened(
 impl Online {
     /// The top result's Play button: plays the song, or opens and plays the collection.
     /// Returns `true` if a collection is being opened, so the app can show it.
-    pub fn play_top(&mut self) -> (bool, Task<Message>) {
+    pub fn play_top(&mut self) -> (bool, Effect) {
         match self.page.top.clone() {
             Some(TopResult::Track(track)) => {
                 let mut queue = vec![track.clone()];
@@ -66,13 +66,13 @@ impl Online {
                 (false, self.play_queue(queue, 0))
             }
             Some(TopResult::Tile(tile)) => (true, self.open_and_play(tile)),
-            None => (false, Task::none()),
+            None => (false, Effect::none()),
         }
     }
 
     /// Replaces the queue with `tracks` and plays song `index`; with shuffle on, the rest play
     /// in random order.
-    pub fn play_queue(&mut self, tracks: Vec<SearchTrack>, index: usize) -> Task<Message> {
+    pub fn play_queue(&mut self, tracks: Vec<SearchTrack>, index: usize) -> Effect {
         // The open collection's songs: the pages of it that load later join the queue.
         let source = self
             .collection
@@ -89,14 +89,14 @@ impl Online {
 
     /// Plays all of `tracks` (an album's or playlist's Play button): from the first song, or
     /// with shuffle on (`shuffle` turns it on) from a random one, so no song always starts.
-    pub fn play_all(&mut self, tracks: Vec<SearchTrack>, shuffle: bool) -> Task<Message> {
+    pub fn play_all(&mut self, tracks: Vec<SearchTrack>, shuffle: bool) -> Effect {
         self.shuffle |= shuffle;
         let first = crate::queue::first_song(tracks.len(), self.shuffle, &mut self.rng);
         self.play_queue(tracks, first)
     }
 
     /// Adds `track` at the end of the queue, or plays it when nothing is queued.
-    pub fn add_to_queue(&mut self, track: SearchTrack) -> Task<Message> {
+    pub fn add_to_queue(&mut self, track: SearchTrack) -> Effect {
         if !self.is_active() {
             return self.play_queue(vec![track], 0);
         }
@@ -105,7 +105,7 @@ impl Online {
     }
 
     /// Puts `track` right after the song playing, or plays it when nothing is queued.
-    pub fn play_next(&mut self, track: SearchTrack) -> Task<Message> {
+    pub fn play_next(&mut self, track: SearchTrack) -> Effect {
         if !self.is_active() {
             return self.play_queue(vec![track], 0);
         }
@@ -115,7 +115,7 @@ impl Online {
     }
 
     /// Plays `track` followed by the similar songs YouTube found for it, in their order.
-    pub fn play_radio(&mut self, track: SearchTrack, songs: Vec<SearchTrack>) -> Task<Message> {
+    pub fn play_radio(&mut self, track: SearchTrack, songs: Vec<SearchTrack>) -> Effect {
         let mut queue = vec![track];
         for song in songs {
             if queue.iter().all(|queued| queued.id != song.id) {
@@ -128,13 +128,13 @@ impl Online {
     }
 
     /// Moves song `index` of the queue to play right after the current one.
-    pub fn queue_play_next(&mut self, index: usize) -> Task<Message> {
+    pub fn queue_play_next(&mut self, index: usize) -> Effect {
         self.queue.play_next(index);
         self.prefetch_next()
     }
 
     /// Takes song `index` out of the queue.
-    pub fn queue_remove(&mut self, index: usize) -> Task<Message> {
+    pub fn queue_remove(&mut self, index: usize) -> Effect {
         self.queue.remove(index);
         // Taking out the last song lets autoplay ask again for similar songs.
         self.radio_for = None;
@@ -142,7 +142,7 @@ impl Online {
     }
 
     /// Takes every song after the current one out of the queue.
-    pub fn queue_clear(&mut self) -> Task<Message> {
+    pub fn queue_clear(&mut self) -> Effect {
         self.queue.clear_upcoming();
         self.next_file = None;
         // With autoplay on, similar songs take the cleared ones' place.
@@ -153,7 +153,7 @@ impl Online {
     /// The queue, for the queue panel.
     /// Downloads the covers of the song loading or playing and of the songs up next that the
     /// queue panel shows first; covers asked for before are not asked again.
-    pub fn fetch_queue_covers(&mut self) -> Task<Message> {
+    pub fn fetch_queue_covers(&mut self) -> Effect {
         const AHEAD: usize = 20;
         let current = self.loading_track().or_else(|| self.queue.playing_track());
         let upcoming = self
@@ -170,7 +170,7 @@ impl Online {
             .cloned()
             .collect();
         if urls.is_empty() {
-            Task::none()
+            Effect::none()
         } else {
             self.fetch_images(urls)
         }
@@ -182,20 +182,20 @@ impl Online {
 
     /// Turns shuffle on or off for the queue and the queues to come, and downloads the song
     /// that now plays next.
-    pub fn set_shuffle(&mut self, shuffle: bool) -> Task<Message> {
+    pub fn set_shuffle(&mut self, shuffle: bool) -> Effect {
         self.shuffle = shuffle;
         self.queue.set_shuffle(shuffle, &mut self.rng);
         self.prefetch_next()
     }
 
     /// Changes the repeat mode, and with it the song that comes next.
-    pub fn set_repeat(&mut self, repeat: Repeat) -> Task<Message> {
+    pub fn set_repeat(&mut self, repeat: Repeat) -> Effect {
         self.repeat = repeat;
         self.prefetch_next()
     }
 
     /// Turns autoplay on or off. On, it fills the queue if it is running out.
-    pub fn set_autoplay(&mut self, autoplay: bool) -> Task<Message> {
+    pub fn set_autoplay(&mut self, autoplay: bool) -> Effect {
         self.autoplay = autoplay;
         self.prefetch_next()
     }
@@ -206,18 +206,18 @@ impl Online {
     }
 
     /// Asks for songs like the one playing when nothing comes after it, once per song.
-    fn fill_from_radio(&mut self) -> Task<Message> {
+    fn fill_from_radio(&mut self) -> Effect {
         let Some(seed) = self.queue.playing_track().map(|track| track.id.clone()) else {
-            return Task::none();
+            return Effect::none();
         };
         if !self.autoplay || self.radio_for.as_deref() == Some(seed.as_str()) {
-            return Task::none();
+            return Effect::none();
         }
         let Some(client) = self.client.clone() else {
-            return Task::none();
+            return Effect::none();
         };
         self.radio_for = Some(seed.clone());
-        Task::perform(youtube::radio(client, seed.clone()), move |songs| {
+        Effect::perform(youtube::radio(client, seed.clone()), move |songs| {
             Message::RadioLoaded(seed.clone(), songs)
         })
     }
@@ -228,18 +228,18 @@ impl Online {
         &mut self,
         seed: String,
         songs: Result<Vec<SearchTrack>, String>,
-    ) -> Task<Message> {
+    ) -> Effect {
         let Ok(songs) = songs else {
             if self.radio_for.as_deref() == Some(seed.as_str()) {
                 self.radio_for = None;
             }
-            return Task::none();
+            return Effect::none();
         };
         // Songs like one that is not playing anymore belong to another queue.
         let playing = self.queue.playing_track().map(|track| track.id.as_str());
         let late = self.radio_for.as_deref() != Some(seed.as_str()) || playing != Some(&seed);
         if late || !self.autoplay || !self.is_active() || self.following().is_some() {
-            return Task::none();
+            return Effect::none();
         }
         self.queue.add_suggested(songs);
         // The song may have ended while the radio loaded; then the first similar one plays.
@@ -262,7 +262,7 @@ impl Online {
 
     /// Forgets the song queued in mpv and downloads the one that now comes next, so it can
     /// follow with no gap (or fade in).
-    fn prefetch_next(&mut self) -> Task<Message> {
+    fn prefetch_next(&mut self) -> Effect {
         self.forget_queued();
         if self.following().is_none() {
             return self.fill_from_radio();
@@ -270,21 +270,21 @@ impl Online {
         let next = self
             .following()
             .and_then(|next| self.queue.get(next))
-            .map_or_else(Task::none, |next| {
+            .map_or_else(Effect::none, |next| {
                 let id = next.id.clone();
-                Task::perform(
+                Effect::perform(
                     silence::song_file(id.clone(), self.source(), self.skip_silence),
                     move |song| Message::Prefetched(id.clone(), song),
                 )
             });
-        Task::batch([next, self.warm_up()])
+        Effect::batch([next, self.warm_up()])
     }
 
     /// Downloads the songs after the next one into the cache, so skipping ahead does not wait
     /// for YouTube (which holds every new download back for several seconds).
-    fn warm_up(&mut self) -> Task<Message> {
+    fn warm_up(&mut self) -> Effect {
         if self.repeat == Repeat::One {
-            return Task::none();
+            return Effect::none();
         }
         let source = self.source();
         let ids: Vec<String> = self
@@ -298,8 +298,8 @@ impl Online {
             .filter(|id| !download::is_cached(id, &source))
             .filter(|id| self.warming.insert(id.clone()))
             .collect();
-        Task::batch(ids.into_iter().map(|id| {
-            Task::perform(download::audio(id.clone(), source.clone()), move |_| {
+        Effect::batch(ids.into_iter().map(|id| {
+            Effect::perform(download::audio(id.clone(), source.clone()), move |_| {
                 Message::WarmedUp(id.clone())
             })
         }))
@@ -346,7 +346,7 @@ impl Online {
 
     /// The song mpv went on into by itself, once it does, with the download of the one after
     /// it.
-    pub fn went_on(&mut self) -> Option<(SearchTrack, Task<Message>)> {
+    pub fn went_on(&mut self) -> Option<(SearchTrack, Effect)> {
         let next = self.queued?;
         if !self.mixer.as_ref()?.went_on() {
             return None;
@@ -373,7 +373,7 @@ impl Online {
         seconds: u32,
         speed: f32,
         wrap: bool,
-    ) -> Option<(SearchTrack, Task<Message>)> {
+    ) -> Option<(SearchTrack, Effect)> {
         let mixer = self.mixer.as_mut()?;
         if seconds == 0 || mixer.is_fading() || self.loading.is_some() {
             return None;
@@ -443,9 +443,9 @@ impl Online {
     }
 
     /// Downloads song `index` of the queue (or takes it from the cache) so it can play.
-    pub fn play(&mut self, index: usize) -> Task<Message> {
+    pub fn play(&mut self, index: usize) -> Effect {
         let Some(id) = self.queue.get(index).map(|track| track.id.clone()) else {
-            return Task::none();
+            return Effect::none();
         };
         self.error = None;
         playback_log::note(format!("play {id} (#{index})"));
@@ -458,7 +458,7 @@ impl Online {
         if let Some(mixer) = &mut self.mixer {
             mixer.set_paused(true);
         }
-        Task::perform(
+        Effect::perform(
             silence::song_file(id, self.source(), self.skip_silence),
             move |song| Message::AudioReady(index, song),
         )
@@ -583,7 +583,7 @@ impl Online {
     /// Play pressed while nothing plays: downloads again a song that has been downloading
     /// for too long (its download may be lost), or starts the current song over when mpv has
     /// nothing loaded. `None` when Play can just resume.
-    pub fn restart_if_stuck(&mut self, now: std::time::Instant) -> Option<Task<Message>> {
+    pub fn restart_if_stuck(&mut self, now: std::time::Instant) -> Option<Effect> {
         if self.loading.is_some() {
             let (index, since) = self.loading_started?;
             if now.saturating_duration_since(since) < STALLED {

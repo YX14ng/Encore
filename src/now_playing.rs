@@ -6,9 +6,10 @@
 use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
+use crate::effect::Effect;
 use iced::font::Weight;
 use iced::widget::{Space, button, column, container, image, row, space, stack, text};
-use iced::{Center, Color, ContentFit, Element, Fill, Font, Task, border};
+use iced::{Center, Color, ContentFit, Element, Fill, Font, border};
 
 use rust_i18n::t;
 
@@ -49,7 +50,7 @@ pub enum Event {
 }
 
 impl App {
-    pub(crate) fn now_playing_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn now_playing_event(&mut self, event: Event) -> Effect {
         match event {
             Event::Toggle if self.page.is_some() => return self.close_page(),
             Event::Toggle => self.open_page(),
@@ -67,7 +68,7 @@ impl App {
                 }
             }
         }
-        Task::none()
+        Effect::none()
     }
 
     /// Opens the page (if it is not open) on the queue.
@@ -80,12 +81,12 @@ impl App {
         }
     }
 
-    pub(crate) fn close_page(&mut self) -> Task<Message> {
+    pub(crate) fn close_page(&mut self) -> Effect {
         self.page = None;
         if !self.immersive {
             self.stop_video();
         }
-        Task::none()
+        Effect::none()
     }
 
     /// Whether the page is still sliding up, so frames keep coming.

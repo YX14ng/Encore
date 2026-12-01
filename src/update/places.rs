@@ -1,15 +1,15 @@
 //! Going to sidebar entries and showing the library once it loads.
 
-use iced::Task;
+use crate::effect::Effect;
 
 use crate::library::{Account, LibraryData, Shelf};
 use crate::sidebar::NavItem;
 
-use crate::{App, Message, Screen, library};
+use crate::{App, Screen, library};
 
 impl App {
     /// Highlights a sidebar entry and shows its screen.
-    pub(crate) fn select(&mut self, item: NavItem) -> Task<Message> {
+    pub(crate) fn select(&mut self, item: NavItem) -> Effect {
         if item == NavItem::NewPlaylist {
             return self.playlist_event(crate::playlists::Event::OpenNew);
         }
@@ -41,42 +41,39 @@ impl App {
         if let Screen::Library(_) = self.screen {
             // A library screen opens at its top, with the images it shows first.
             self.shelf_scroll = crate::virtual_list::Scroll::default();
-            return Task::batch([
-                iced::widget::operation::snap_to(
-                    library::SHELF_SCROLL_ID,
-                    iced::widget::operation::RelativeOffset::START,
-                ),
+            return Effect::batch([
+                Effect::ScrollToTop(crate::effect::ScrollId::Shelf),
                 self.fetch_shelf_images(),
             ]);
         }
-        Task::none()
+        Effect::none()
     }
 
     /// Downloads the images the library screen that is open shows now.
-    pub(crate) fn fetch_shelf_images(&mut self) -> Task<Message> {
+    pub(crate) fn fetch_shelf_images(&mut self) -> Effect {
         match (&self.screen, &self.account) {
             (Screen::Library(shelf), Account::SignedIn(data)) => {
                 let order = self.song_order.order();
                 let urls = data.shelf_image_urls(*shelf, self.shelf_scroll, order.as_deref());
                 self.online.fetch_images(urls)
             }
-            _ => Task::none(),
+            _ => Effect::none(),
         }
     }
 
     /// Shows the library after signing in or restoring a session, saves it for the next start
     /// and downloads its images. A failed sign-in shows the error.
-    pub(crate) fn library_loaded(&mut self, result: Result<LibraryData, String>) -> Task<Message> {
+    pub(crate) fn library_loaded(&mut self, result: Result<LibraryData, String>) -> Effect {
         match result {
             Ok(data) => {
                 library::save_cache(&data);
                 let images = self.online.fetch_images(data.home_image_urls());
                 self.account = Account::SignedIn(Box::new(data));
-                Task::batch([images, self.fetch_shelf_images()])
+                Effect::batch([images, self.fetch_shelf_images()])
             }
             Err(error) => {
                 self.account = Account::Failed(error);
-                Task::none()
+                Effect::none()
             }
         }
     }

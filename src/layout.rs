@@ -52,7 +52,7 @@ pub struct WindowState {
     /// The time of the latest tick or animation frame.
     pub now: std::time::Instant,
     /// In the mini player: the window and the size it had before.
-    pub mini: Option<(iced::window::Id, iced::Size)>,
+    pub mini: Option<crate::geometry::Size>,
 }
 
 #[cfg(test)]

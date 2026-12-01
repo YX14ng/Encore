@@ -2,9 +2,10 @@
 //! sent (kept on disk, so nothing is lost offline) and the Last.fm part of the account screen.
 //! The API itself lives in `lastfm.rs`.
 
+use crate::effect::Effect;
 use iced::font::Weight;
 use iced::widget::{column, text};
-use iced::{Element, Font, Task};
+use iced::{Element, Font};
 use rust_i18n::t;
 
 use crate::lastfm::{self, ApiError, Credentials, Scrobble, Session};
@@ -145,7 +146,7 @@ impl LastFm {
         }
     }
 
-    pub fn event(&mut self, event: Event) -> Task<Message> {
+    pub fn event(&mut self, event: Event) -> Effect {
         match event {
             Event::Connect => return self.connect(),
             Event::Connected(result) => return self.connected(result),
@@ -153,22 +154,22 @@ impl LastFm {
             Event::Answered(result) => self.answered(result),
             Event::Scrobbled(result) => return self.scrobbled(result),
         }
-        Task::none()
+        Effect::none()
     }
 
     /// Starts the sign-in: opens the approval page and waits for the user.
-    pub fn connect(&mut self) -> Task<Message> {
+    pub fn connect(&mut self) -> Effect {
         let Some(credentials) = self.credentials.clone() else {
-            return Task::none();
+            return Effect::none();
         };
         self.status = Status::Connecting;
-        Task::perform(lastfm::connect(credentials), |result| {
+        Effect::perform(lastfm::connect(credentials), |result| {
             Message::LastFm(Event::Connected(result))
         })
     }
 
     /// Keeps the session once the user approved Encore and sends what was waiting.
-    pub fn connected(&mut self, result: Result<Session, String>) -> Task<Message> {
+    pub fn connected(&mut self, result: Result<Session, String>) -> Effect {
         match result {
             Ok(session) => {
                 if let Err(error) = lastfm::save(SESSION_FILE, &session) {
@@ -180,7 +181,7 @@ impl LastFm {
             }
             Err(error) => {
                 self.status = Status::Failed(error);
-                Task::none()
+                Effect::none()
             }
         }
     }
@@ -194,31 +195,31 @@ impl LastFm {
     }
 
     /// A new song started: tells Last.fm it is playing now.
-    pub fn track_started(&mut self, track: &SearchTrack) -> Task<Message> {
+    pub fn track_started(&mut self, track: &SearchTrack) -> Effect {
         let listen = Listen::new(track, chrono::Utc::now().timestamp());
         let playing = listen.scrobble.clone();
         self.listen = Some(listen);
         let Some((credentials, key)) = self.signed_in() else {
-            return Task::none();
+            return Effect::none();
         };
-        Task::perform(
+        Effect::perform(
             lastfm::update_now_playing(credentials, key, playing),
             |result| Message::LastFm(Event::Answered(result)),
         )
     }
 
     /// The song reached `position`: once it has been heard enough, it is queued and sent.
-    pub fn progress(&mut self, position: u32) -> Task<Message> {
+    pub fn progress(&mut self, position: u32) -> Effect {
         let Some(scrobble) = self
             .listen
             .as_mut()
             .and_then(|listen| listen.advance(position))
         else {
-            return Task::none();
+            return Effect::none();
         };
         // Last.fm refuses a listen without an artist or a title.
         if scrobble.artist.is_empty() || scrobble.track.is_empty() {
-            return Task::none();
+            return Effect::none();
         }
         self.pending.push(scrobble);
         self.save_pending();
@@ -226,15 +227,15 @@ impl LastFm {
     }
 
     /// Sends the oldest waiting listens, unless a batch is already on its way.
-    pub fn flush(&mut self) -> Task<Message> {
+    pub fn flush(&mut self) -> Effect {
         if self.pending.is_empty() {
             self.one_by_one = false;
         }
         if self.sending > 0 || self.pending.is_empty() {
-            return Task::none();
+            return Effect::none();
         }
         let Some((credentials, key)) = self.signed_in() else {
-            return Task::none();
+            return Effect::none();
         };
         let batch: Vec<Scrobble> = self
             .pending
@@ -247,14 +248,14 @@ impl LastFm {
             .cloned()
             .collect();
         self.sending = batch.len();
-        Task::perform(lastfm::scrobble(credentials, key, batch), |result| {
+        Effect::perform(lastfm::scrobble(credentials, key, batch), |result| {
             Message::LastFm(Event::Scrobbled(result))
         })
     }
 
     /// A batch was sent (or not). Sent and refused listens leave the queue; listens that failed
     /// for a passing reason stay for the next try.
-    pub fn scrobbled(&mut self, result: Result<(), ApiError>) -> Task<Message> {
+    pub fn scrobbled(&mut self, result: Result<(), ApiError>) -> Effect {
         let sent = std::mem::take(&mut self.sending);
         let keep = result
             .as_ref()
@@ -275,7 +276,7 @@ impl LastFm {
             Err(_) if find_the_bad_one => self.flush(),
             Err(error) => {
                 self.answered(Err(error));
-                Task::none()
+                Effect::none()
             }
         }
     }

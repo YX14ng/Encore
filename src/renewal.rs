@@ -14,7 +14,7 @@
 
 use std::time::Duration;
 
-use iced::Task;
+use crate::effect::Effect;
 use rustypipe::error::{AuthError, Error};
 
 use crate::{App, Message};
@@ -64,10 +64,10 @@ impl App {
     }
 
     /// Starts renewing the saved session, if it is Encore's own.
-    pub(crate) fn start_renewal(&mut self) -> Task<Message> {
+    pub(crate) fn start_renewal(&mut self) -> Effect {
         self.renewal.run += 1;
         if !self.session_log.renewable {
-            return Task::none();
+            return Effect::none();
         }
         self.renew(self.renewal.run)
     }
@@ -77,7 +77,7 @@ impl App {
         self.renewal.run += 1;
     }
 
-    pub(crate) fn renewal_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn renewal_event(&mut self, event: Event) -> Effect {
         match event {
             Event::Due(run) if run == self.renewal.run => self.renew(run),
             Event::Renewed(run, result) if run == self.renewal.run => {
@@ -97,19 +97,19 @@ impl App {
                         RETRY
                     }
                 };
-                Task::perform(async move { tokio::time::sleep(wait).await }, move |()| {
+                Effect::perform(async move { tokio::time::sleep(wait).await }, move |()| {
                     Message::Renewal(Event::Due(run))
                 })
             }
             // A run that was stopped.
-            Event::Due(_) | Event::Renewed(..) => Task::none(),
+            Event::Due(_) | Event::Renewed(..) => Effect::none(),
         }
     }
 
     /// YouTube no longer accepts the saved session. An Encore session whose Google sign-in is
     /// kept is signed in again with no window, once; otherwise, or if that fails, the user is
     /// asked to sign in again.
-    pub(crate) fn session_rejected(&mut self) -> Task<Message> {
+    pub(crate) fn session_rejected(&mut self) -> Effect {
         self.stop_renewal();
         crate::notes::session("YouTube no longer accepts the session");
         let quietly = self.session_log.renewable
@@ -117,12 +117,12 @@ impl App {
             && crate::sign_in_window::has_profile();
         if !quietly {
             self.session_lost();
-            return Task::none();
+            return Effect::none();
         }
         self.renewal.retried = true;
         crate::notes::session("signing in again with no window");
         let run = self.renewal.run;
-        Task::perform(crate::sign_in_window::sign_in_silently(), move |result| {
+        Effect::perform(crate::sign_in_window::sign_in_silently(), move |result| {
             Message::Account(crate::account::Event::SilentSignIn(run, result))
         })
     }
@@ -133,21 +133,21 @@ impl App {
         &mut self,
         run: u64,
         result: Result<String, crate::sign_in_window::Silent>,
-    ) -> Task<Message> {
+    ) -> Effect {
         // Signed out while it ran: its session must not sign the user back in.
         if run != self.renewal.run {
             crate::notes::session("a sign-in with no window ended after signing out");
-            return Task::none();
+            return Effect::none();
         }
         match result {
             Ok(cookie) => {
                 crate::notes::session("signed in again with no window");
                 let Some(client) = self.online.client() else {
-                    return Task::none();
+                    return Effect::none();
                 };
                 // The saved library stays on screen while the new session loads it.
                 self.signing_in_from_window(true);
-                Task::perform(
+                Effect::perform(
                     crate::library::sign_in_with_cookie(client, cookie),
                     |result| Message::Account(crate::account::Event::SignedIn(result)),
                 )
@@ -155,16 +155,16 @@ impl App {
             Err(why) => {
                 crate::notes::session(format!("signing in with no window failed: {why:?}"));
                 self.session_lost();
-                Task::none()
+                Effect::none()
             }
         }
     }
 
-    fn renew(&self, run: u64) -> Task<Message> {
+    fn renew(&self, run: u64) -> Effect {
         let Some(client) = self.online.client() else {
-            return Task::none();
+            return Effect::none();
         };
-        Task::perform(
+        Effect::perform(
             async move {
                 client
                     .user_auth_rotate_cookie()

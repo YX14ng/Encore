@@ -5,10 +5,9 @@
 
 use std::collections::HashSet;
 
-use iced::Task;
+use crate::effect::Effect;
 
 use super::{Job, Offline, State, songs_to_delete};
-use crate::Message;
 use crate::youtube::{Collection, SearchTrack, TileKind};
 
 /// How a playlist changed since it was downloaded.
@@ -72,19 +71,19 @@ impl Offline {
 
     /// Update pressed: the playlist takes its new song list, the songs taken out are deleted
     /// (unless another download uses them) and the new ones download.
-    pub fn update(&mut self, id: &str) -> Task<Message> {
+    pub fn update(&mut self, id: &str) -> Effect {
         if self.state(id) == State::NotDownloaded || self.pending().iter().any(|busy| busy == id) {
-            return Task::none();
+            return Effect::none();
         }
         let Some(fresh) = self.outdated.remove(id) else {
-            return Task::none();
+            return Effect::none();
         };
         let Some(collection) = self
             .collections
             .iter_mut()
             .find(|collection| collection.id == id)
         else {
-            return Task::none();
+            return Effect::none();
         };
         let old = Collection {
             tracks: std::mem::replace(&mut collection.tracks, fresh),

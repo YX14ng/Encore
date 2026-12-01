@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use iced::Task;
+use crate::effect::Effect;
 use rust_i18n::t;
 
 use crate::Message;
@@ -142,7 +142,7 @@ impl Offline {
     }
 
     /// Goes on with the downloads that were not finished when Encore closed.
-    pub fn resume(&mut self) -> Task<Message> {
+    pub fn resume(&mut self) -> Effect {
         self.download_next()
     }
 
@@ -200,11 +200,11 @@ impl Offline {
     }
 
     /// Queues every song of `collection`, and starts if nothing else is downloading.
-    pub fn start(&mut self, collection: Collection) -> Task<Message> {
+    pub fn start(&mut self, collection: Collection) -> Effect {
         self.preparing.remove(&collection.id);
         let id = collection.id.clone();
         if self.job.as_ref().is_some_and(|job| job.id == id) || self.waiting.contains(&id) {
-            return Task::none();
+            return Effect::none();
         }
         self.error = None;
         self.outdated.remove(&id);
@@ -222,9 +222,9 @@ impl Offline {
     }
 
     /// Moves on after a song finished (or failed) downloading.
-    pub fn track_done(&mut self, result: Result<PathBuf, String>) -> Task<Message> {
+    pub fn track_done(&mut self, result: Result<PathBuf, String>) -> Effect {
         let Some(job) = &mut self.job else {
-            return Task::none();
+            return Effect::none();
         };
         let song = job.in_flight.take();
         if std::mem::take(&mut job.in_flight_removed) {
@@ -251,10 +251,10 @@ impl Offline {
             .any(|collection| collection.tracks.iter().any(|track| track.id == song))
     }
 
-    fn download_next(&mut self) -> Task<Message> {
+    fn download_next(&mut self) -> Effect {
         loop {
             let Some(job) = &self.job else {
-                return Task::none();
+                return Effect::none();
             };
             let song = self
                 .get(&job.id)
@@ -264,7 +264,7 @@ impl Offline {
                 if let Some(job) = &mut self.job {
                     job.in_flight = Some(song.clone());
                 }
-                return Task::perform(download::keep_offline(song), |result| {
+                return Effect::perform(download::keep_offline(song), |result| {
                     Message::Downloads(Event::TrackDone(result))
                 });
             }
@@ -395,20 +395,19 @@ impl Offline {
 }
 
 /// Keeps cover `url` for the downloads, away from the window's thread.
-pub fn save_image<M: Send + 'static>(url: String, bytes: Vec<u8>) -> Task<M> {
-    Task::future(tokio::task::spawn_blocking(move || {
+pub fn save_image(url: String, bytes: Vec<u8>) -> Effect {
+    Effect::discard(tokio::task::spawn_blocking(move || {
         if std::fs::create_dir_all(images_dir()).is_ok() {
             // A cover that fails to save only means a gray square offline.
             let _ = crate::store::write_atomic(&images_dir().join(image_file_name(&url)), &bytes);
         }
     }))
-    .discard()
 }
 
 /// Keeps covers `urls`, already in the image cache, for the downloads, away from the window's
 /// thread.
-pub fn save_cached_images<M: Send + 'static>(urls: Vec<String>) -> Task<M> {
-    Task::future(tokio::task::spawn_blocking(move || {
+pub fn save_cached_images(urls: Vec<String>) -> Effect {
+    Effect::discard(tokio::task::spawn_blocking(move || {
         if std::fs::create_dir_all(images_dir()).is_err() {
             return;
         }
@@ -420,7 +419,6 @@ pub fn save_cached_images<M: Send + 'static>(urls: Vec<String>) -> Task<M> {
             }
         }
     }))
-    .discard()
 }
 
 impl Offline {}

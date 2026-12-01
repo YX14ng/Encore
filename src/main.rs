@@ -20,7 +20,9 @@ mod discord;
 mod discord_ipc;
 mod discord_pipe;
 mod download;
+mod effect;
 mod explore;
+mod geometry;
 mod gpu;
 mod home;
 mod http;
@@ -82,9 +84,10 @@ mod youtube;
 
 use std::fs;
 
+use crate::effect::Effect;
+use iced::Theme;
 use iced::time::Instant;
 use iced::widget::image;
-use iced::{Task, Theme};
 
 use clock::Playback;
 use library::{Account, Shelf};
@@ -102,16 +105,23 @@ fn main() -> iced::Result {
         std::process::exit(sign_in_window::run());
     }
     gpu::prefer_vulkan();
-    iced::application(App::boot, App::update, App::view)
-        .title("Encore")
-        .subscription(App::subscription)
-        .theme(App::theme)
-        .font(include_bytes!("../assets/fonts/Inter-Regular.ttf").as_slice())
-        .font(include_bytes!("../assets/fonts/Inter-SemiBold.ttf").as_slice())
-        .font(include_bytes!("../assets/fonts/Inter-Bold.ttf").as_slice())
-        .default_font(theme::INTER)
-        .window(main_window())
-        .run()
+    iced::application(
+        || {
+            let (app, effect) = App::boot();
+            (app, effect::into_task(effect))
+        },
+        |app: &mut App, message| effect::into_task(app.update(message)),
+        App::view,
+    )
+    .title("Encore")
+    .subscription(App::subscription)
+    .theme(App::theme)
+    .font(include_bytes!("../assets/fonts/Inter-Regular.ttf").as_slice())
+    .font(include_bytes!("../assets/fonts/Inter-SemiBold.ttf").as_slice())
+    .font(include_bytes!("../assets/fonts/Inter-Bold.ttf").as_slice())
+    .default_font(theme::INTER)
+    .window(main_window())
+    .run()
 }
 
 /// The id desktops know Encore by: its `.desktop` file, its icon and, on Wayland, its windows.
@@ -147,15 +157,13 @@ fn platform_window() -> iced::window::settings::PlatformSpecific {
 
 /// Asks for the main window's handle, which the Windows media controls need.
 #[cfg(windows)]
-fn main_window_found() -> Task<Message> {
-    iced::window::oldest()
-        .and_then(iced::window::raw_id::<Message>)
-        .map(Message::MainWindowFound)
+fn main_window_found() -> Effect {
+    Effect::Window(effect::WindowOp::FindHandle)
 }
 
 #[cfg(not(windows))]
-fn main_window_found() -> Task<Message> {
-    Task::none()
+fn main_window_found() -> Effect {
+    Effect::none()
 }
 
 /// Everything the app remembers between frames.
@@ -315,7 +323,7 @@ enum Message {
     Discord(discord_ipc::Event),
     ToggleMini,
     /// The window to shrink into the mini player, and its size to go back to.
-    MiniEntered(iced::window::Id, iced::Size),
+    MiniEntered(geometry::Size),
     PlayTop,
     AudioReady(usize, Result<silence::SongFile, String>),
     Prefetched(String, Result<silence::SongFile, String>),
@@ -395,7 +403,7 @@ impl App {
     }
 
     /// The initial state, plus restoring a saved session in the background.
-    fn boot() -> (Self, Task<Message>) {
+    fn boot() -> (Self, Effect) {
         let mut app = Self::new();
         app.apply_appearance();
         app.online.seed_images(app.offline.saved_images());
@@ -406,18 +414,18 @@ impl App {
                 app.account = Account::SignedIn(Box::new(cached));
                 images
             }
-            None => Task::none(),
+            None => Effect::none(),
         };
         let restore = match app.online.client() {
             Some(client) => {
                 if !matches!(app.account, Account::SignedIn(_)) {
                     app.account = Account::Checking;
                 }
-                Task::perform(library::restore(client), |result| {
+                Effect::perform(library::restore(client), |result| {
                     Message::Account(account::Event::Restored(result))
                 })
             }
-            None => Task::none(),
+            None => Effect::none(),
         };
         // Downloads left unfinished when Encore closed go on.
         let downloads = app.offline.resume();
@@ -426,7 +434,7 @@ impl App {
         let scrobbles = app.lastfm.flush();
         (
             app,
-            Task::batch([
+            Effect::batch([
                 cached_images,
                 restore,
                 downloads,

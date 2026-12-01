@@ -13,8 +13,9 @@ mod screen;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use crate::effect::Effect;
 use iced::widget::{column, container, text};
-use iced::{Center, Element, Fill, Task};
+use iced::{Center, Element, Fill};
 use rust_i18n::t;
 use rustypipe::client::{ClientType, RustyPipe};
 use serde_json::{Value, json};
@@ -253,11 +254,11 @@ fn collect<'a>(value: &'a Value, key: &str, found: &mut Vec<&'a Value>) {
 impl App {
     /// The video button: opens the now playing page with the video, or turns the video off.
     /// In the full screen view the video shows there instead.
-    pub(crate) fn toggle_video(&mut self) -> Task<Message> {
+    pub(crate) fn toggle_video(&mut self) -> Effect {
         if self.video.on {
             self.video.on = false;
             self.video.reset();
-            return Task::none();
+            return Effect::none();
         }
         if !self.immersive {
             self.open_page();
@@ -273,48 +274,48 @@ impl App {
     }
 
     /// Looks up the video of the playing song, if the video is on.
-    pub(crate) fn find_video(&mut self) -> Task<Message> {
+    pub(crate) fn find_video(&mut self) -> Effect {
         self.video.reset();
         let Some(track) = self.online.playing_track().filter(|_| self.video.on) else {
-            return Task::none();
+            return Effect::none();
         };
         let id = track.id.clone();
         let Some(client) = self.online.client() else {
-            return Task::none();
+            return Effect::none();
         };
         let signed_in = matches!(self.account, crate::library::Account::SignedIn(_));
         self.video.song = Some((id.clone(), Status::Finding));
-        Task::perform(find(client, id.clone(), signed_in), move |source| {
+        Effect::perform(find(client, id.clone(), signed_in), move |source| {
             Message::Video(Event::Found(id.clone(), source))
         })
     }
 
-    pub(crate) fn video_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn video_event(&mut self, event: Event) -> Effect {
         match event {
             Event::Found(id, _) | Event::Downloaded(id, _) if !self.video.is_for(&id) => {
-                Task::none()
+                Effect::none()
             }
             Event::Found(id, Ok(Some(source))) => {
                 self.video.set_status(&id, Status::Downloading);
                 let video_id = source.id.clone();
                 self.video.source = Some(source);
-                Task::perform(crate::download::video(video_id), move |file| {
+                Effect::perform(crate::download::video(video_id), move |file| {
                     Message::Video(Event::Downloaded(id.clone(), file))
                 })
             }
             Event::Found(id, Ok(None)) => {
                 self.video.set_status(&id, Status::None);
-                Task::none()
+                Effect::none()
             }
             Event::Found(id, Err(error)) | Event::Downloaded(id, Err(error)) => {
                 self.video.set_status(&id, Status::Failed(error));
-                Task::none()
+                Effect::none()
             }
             Event::Downloaded(id, Ok(file)) => {
                 self.video.set_status(&id, Status::Playing);
                 self.video.file = Some(file);
                 self.video_step();
-                Task::none()
+                Effect::none()
             }
         }
     }

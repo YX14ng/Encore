@@ -3,7 +3,7 @@
 
 mod view;
 
-use iced::Task;
+use crate::effect::Effect;
 use rust_i18n::t;
 use rustypipe::client::RustyPipe;
 use rustypipe::model::{MusicGenre, MusicGenreItem};
@@ -98,22 +98,22 @@ pub enum Event {
 
 impl App {
     /// Shows the Explore screen, asking YouTube Music for it unless it is loaded or loading.
-    pub(crate) fn open_explore(&mut self) -> Task<Message> {
+    pub(crate) fn open_explore(&mut self) -> Effect {
         self.screen = Screen::Explore;
         if matches!(self.explore.status, Status::Loading | Status::Done) {
-            return Task::none();
+            return Effect::none();
         }
         let Some(client) = self.online.client() else {
             self.explore.status = Status::Failed(t!("explore.client_failed").into_owned());
-            return Task::none();
+            return Effect::none();
         };
         self.explore.status = Status::Loading;
-        Task::perform(load(client), |result| {
+        Effect::perform(load(client), |result| {
             Message::Explore(Event::Loaded(result))
         })
     }
 
-    pub(crate) fn explore_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn explore_event(&mut self, event: Event) -> Effect {
         match event {
             Event::Loaded(Ok(data)) => {
                 let images = self.online.fetch_images(data.image_urls());
@@ -124,7 +124,7 @@ impl App {
             Event::Loaded(Err(error)) => self.explore.status = Status::Failed(error),
             Event::OpenGenre(genre) => {
                 let Some(client) = self.online.client() else {
-                    return Task::none();
+                    return Effect::none();
                 };
                 self.go_to(Screen::Genre);
                 self.explore.genre = Some(GenrePage {
@@ -134,7 +134,7 @@ impl App {
                 self.explore.genre_status = Status::Loading;
                 self.explore.genre_id = Some(genre.id.clone());
                 let id = genre.id.clone();
-                return Task::perform(load_genre(client, genre.id), move |result| {
+                return Effect::perform(load_genre(client, genre.id), move |result| {
                     Message::Explore(Event::GenreLoaded(id.clone(), result))
                 });
             }
@@ -152,7 +152,7 @@ impl App {
             }
             Event::GenreLoaded(_, Err(error)) => self.explore.genre_status = Status::Failed(error),
         }
-        Task::none()
+        Effect::none()
     }
 }
 

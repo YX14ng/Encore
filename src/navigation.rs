@@ -1,11 +1,11 @@
 //! Going from screen to screen: what Back goes back to, and what Forward goes forward to after
 //! going back, as in a browser.
 
-use iced::Task;
+use crate::effect::Effect;
 
 use crate::library::Shelf;
 use crate::sidebar::NavItem;
-use crate::{App, Message, Screen, search, youtube};
+use crate::{App, Screen, search, youtube};
 
 /// How many screens Back (and Forward) remember.
 const HISTORY_LIMIT: usize = 30;
@@ -40,10 +40,10 @@ impl App {
     }
 
     /// Back: the screen shown before, or Home; the screen left is kept for Forward.
-    pub(crate) fn go_back(&mut self) -> Task<Message> {
+    pub(crate) fn go_back(&mut self) -> Effect {
         let place = match self.nav.back.pop() {
             Some(place) => place,
-            None if self.screen == Screen::Home => return Task::none(),
+            None if self.screen == Screen::Home => return Effect::none(),
             None => (Screen::Home, None),
         };
         let here = self.here();
@@ -52,9 +52,9 @@ impl App {
     }
 
     /// Forward: the screen Back left, if Back was used since the last new screen.
-    pub(crate) fn go_forward(&mut self) -> Task<Message> {
+    pub(crate) fn go_forward(&mut self) -> Effect {
         let Some(place) = self.nav.forward.pop() else {
-            return Task::none();
+            return Effect::none();
         };
         let here = self.here();
         remember(&mut self.nav.back, here);
@@ -86,16 +86,16 @@ impl App {
         (self.screen, collection)
     }
 
-    fn show_place(&mut self, (screen, collection): Place) -> Task<Message> {
+    fn show_place(&mut self, (screen, collection): Place) -> Effect {
         self.screen = screen;
         self.follow_in_sidebar();
         match collection {
             Some(Shown::Loaded(collection)) => self.online.show_collection(collection),
             Some(Shown::Opening(tile)) => {
                 let check = self.check_download(&tile);
-                Task::batch([self.online.open(tile), check])
+                Effect::batch([self.online.open(tile), check])
             }
-            None => Task::none(),
+            None => Effect::none(),
         }
     }
 }

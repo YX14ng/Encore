@@ -1,7 +1,7 @@
 //! What the song menu does: opening it (finding the playlist and the download that hold the
 //! song, also for a song in the queue) and carrying out the choice.
 
-use iced::Task;
+use crate::effect::Effect;
 use rust_i18n::t;
 
 use super::{Action, Event, Menu, Place};
@@ -10,7 +10,7 @@ use crate::youtube::{self, SearchTrack};
 use crate::{App, Message, Screen};
 
 impl App {
-    pub(crate) fn song_menu_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn song_menu_event(&mut self, event: Event) -> Effect {
         match event {
             Event::Open { track, place, at } => {
                 self.song_menu = Some(Menu {
@@ -22,15 +22,15 @@ impl App {
                     place,
                     at,
                 });
-                Task::none()
+                Effect::none()
             }
             Event::Close => {
                 self.song_menu = None;
-                Task::none()
+                Effect::none()
             }
             Event::Pick(action) => match self.song_menu.take() {
                 Some(menu) => self.do_menu_action(menu, action),
-                None => Task::none(),
+                None => Effect::none(),
             },
         }
     }
@@ -78,7 +78,7 @@ impl App {
             .map(|downloaded| downloaded.id.clone())
     }
 
-    fn do_menu_action(&mut self, menu: Menu, action: Action) -> Task<Message> {
+    fn do_menu_action(&mut self, menu: Menu, action: Action) -> Effect {
         let track = menu.track;
         match action {
             Action::PlayNow(index) => self.handle(Message::QueueJump(index)),
@@ -90,11 +90,11 @@ impl App {
             Action::StartRadio => match self.online.client() {
                 Some(client) => {
                     let seed = track.id.clone();
-                    Task::perform(youtube::radio(client, seed), move |songs| {
+                    Effect::perform(youtube::radio(client, seed), move |songs| {
                         Message::RadioReady(track.clone(), songs)
                     })
                 }
-                None => Task::none(),
+                None => Effect::none(),
             },
             Action::AddToPlaylist => {
                 self.handle(Message::Playlist(crate::playlists::Event::OpenAddTo(track)))
@@ -118,19 +118,19 @@ impl App {
                         .is_some_and(|shown| shown.id == collection);
                 match self.offline.get(&collection).cloned() {
                     Some(updated) if on_screen => self.online.show_collection(updated),
-                    _ => Task::none(),
+                    _ => Effect::none(),
                 }
             }
             Action::GoToArtist | Action::GoToAlbum => {
                 let Some(client) = self.online.client() else {
-                    return Task::none();
+                    return Effect::none();
                 };
                 let place = if action == Action::GoToArtist {
                     youtube::SongPlace::Artist(None)
                 } else {
                     youtube::SongPlace::Album
                 };
-                Task::perform(
+                Effect::perform(
                     youtube::place_of_song(client, track.id, place),
                     Message::SongPlaceFound,
                 )
@@ -143,16 +143,16 @@ impl App {
                 track,
                 Rating::Dislike,
             ))),
-            Action::CopyLink => Task::batch([
-                iced::clipboard::write(link(&track)),
+            Action::CopyLink => Effect::batch([
+                Effect::CopyText(link(&track)),
                 self.show_toast(t!("song_menu.link_copied").into_owned()),
             ]),
-            Action::CopyTitle => Task::batch([
-                iced::clipboard::write(title_and_artist(&track)),
+            Action::CopyTitle => Effect::batch([
+                Effect::CopyText(title_and_artist(&track)),
                 self.show_toast(t!("song_menu.title_copied").into_owned()),
             ]),
             Action::OpenInBrowser => match crate::platform::open_url(&link(&track)) {
-                Ok(()) => Task::none(),
+                Ok(()) => Effect::none(),
                 Err(error) => self.show_toast(error.to_string()),
             },
         }

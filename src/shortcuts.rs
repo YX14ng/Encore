@@ -3,10 +3,8 @@
 //! → while typing a search) never reach them, and while search suggestions show, ↑ and ↓ go
 //! through those instead. ↑ and ↓ leave the volume alone while a text field has the focus.
 
-use iced::advanced::widget::operation::{Focusable, Operation, Outcome};
-use iced::advanced::widget::{Id, operate};
+use crate::effect::Effect;
 use iced::keyboard::{self, Key, key::Named};
-use iced::{Rectangle, Task};
 
 use crate::{App, Message, volume};
 
@@ -44,7 +42,7 @@ pub fn from_key(event: keyboard::Event) -> Option<Message> {
 }
 
 impl App {
-    pub(crate) fn shortcut(&mut self, shortcut: Shortcut) -> Task<Message> {
+    pub(crate) fn shortcut(&mut self, shortcut: Shortcut) -> Effect {
         match shortcut {
             Shortcut::VolumeUp if self.online.step_suggestion(-1) => {}
             Shortcut::VolumeDown if self.online.step_suggestion(1) => {}
@@ -55,7 +53,7 @@ impl App {
             Shortcut::Forward => self.jump(SEEK_SECONDS),
             Shortcut::PlayPause => return self.handle(Message::TogglePlay),
         }
-        Task::none()
+        Effect::none()
     }
 
     /// Turns the volume `notches` steps of the wheel's step, unmuting it.
@@ -88,31 +86,8 @@ impl App {
 
 /// Turns the volume `notches` notches, unless a text field has the focus: there ↑ and ↓ belong
 /// to the typing (a text field lets them through, as it has no use for them).
-fn volume_unless_typing(notches: i32) -> Task<Message> {
-    operate(AnyFocused(false)).then(move |typing| {
-        if typing {
-            Task::none()
-        } else {
-            Task::done(Message::Shortcut(Shortcut::Volume(notches)))
-        }
-    })
-}
-
-/// Whether any widget has the focus, with an id or not.
-struct AnyFocused(bool);
-
-impl Operation<bool> for AnyFocused {
-    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<bool>)) {
-        operate(self);
-    }
-
-    fn focusable(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
-        self.0 |= state.is_focused();
-    }
-
-    fn finish(&self) -> Outcome<bool> {
-        Outcome::Some(self.0)
-    }
+fn volume_unless_typing(notches: i32) -> Effect {
+    Effect::UnlessTyping(Box::new(Message::Shortcut(Shortcut::Volume(notches))))
 }
 
 #[cfg(test)]
@@ -205,25 +180,5 @@ mod tests {
             1,
             "the arrows go back to the volume, unless a field has the focus"
         );
-    }
-
-    struct Field(bool);
-
-    impl Focusable for Field {
-        fn is_focused(&self) -> bool {
-            self.0
-        }
-        fn focus(&mut self) {}
-        fn unfocus(&mut self) {}
-    }
-
-    #[test]
-    fn a_focused_field_is_found_with_or_without_an_id() {
-        let mut look = AnyFocused(false);
-        look.focusable(None, Rectangle::default(), &mut Field(false));
-        assert!(matches!(look.finish(), Outcome::Some(false)));
-        look.focusable(None, Rectangle::default(), &mut Field(true));
-        look.focusable(None, Rectangle::default(), &mut Field(false));
-        assert!(matches!(look.finish(), Outcome::Some(true)));
     }
 }

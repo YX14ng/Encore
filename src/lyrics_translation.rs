@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use iced::Task;
+use crate::effect::Effect;
 use rustypipe::client::RustyPipe;
 use serde_json::{Value, json};
 
@@ -119,7 +119,7 @@ pub fn aligned(lyrics: &Lyrics, translation: &[String]) -> Option<Vec<String>> {
 impl App {
     /// Asks for the translation of song `video_id` into the language of the interface, when the
     /// plugin is on and it is not there yet.
-    pub(crate) fn fetch_translation(&self, video_id: &str) -> Task<Message> {
+    pub(crate) fn fetch_translation(&self, video_id: &str) -> Effect {
         let language = i18n::youtube_code();
         let have = self
             .words
@@ -127,11 +127,11 @@ impl App {
             .as_ref()
             .is_some_and(|had| had.video_id == video_id && had.language == language);
         if !self.plugins.translate || have {
-            return Task::none();
+            return Effect::none();
         }
         let rp = self.online.client();
         let video_id = video_id.to_string();
-        Task::perform(fetch(video_id.clone(), language, rp), move |lines| {
+        Effect::perform(fetch(video_id.clone(), language, rp), move |lines| {
             Message::TranslationLoaded(Translation {
                 video_id: video_id.clone(),
                 language,
@@ -141,11 +141,11 @@ impl App {
     }
 
     /// The translation of the song playing, after the language or the plugin changed.
-    pub(crate) fn retranslate(&mut self) -> Task<Message> {
+    pub(crate) fn retranslate(&mut self) -> Effect {
         self.translate_lyrics();
         match self.online.playing_track() {
             Some(track) => self.fetch_translation(&track.id.clone()),
-            None => Task::none(),
+            None => Effect::none(),
         }
     }
 

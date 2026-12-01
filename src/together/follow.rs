@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use iced::Task;
+use crate::effect::Effect;
 use rust_i18n::t;
 
 use super::invite::{self, Invite};
@@ -16,7 +16,7 @@ const DRIFT_MS: u64 = 2000;
 
 impl App {
     /// Applies a together event.
-    pub(crate) fn together_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn together_event(&mut self, event: Event) -> Effect {
         let together = &mut self.together;
         match event {
             Event::AddressChanged(address) => together.settings.address = address,
@@ -27,7 +27,7 @@ impl App {
             Event::StartHosting => return self.start_hosting(),
             Event::AddressFound(address) => {
                 let Session::FindingAddress { port, token } = &together.session else {
-                    return Task::none();
+                    return Effect::none();
                 };
                 let (port, token) = (*port, token.clone());
                 match address {
@@ -54,7 +54,7 @@ impl App {
             }
             Event::CopyInvite => {
                 if let Some((invite, _)) = together.hosted_invite() {
-                    return iced::clipboard::write(invite.encode());
+                    return Effect::CopyText(invite.encode());
                 }
             }
             Event::Host(event) => self.host_event(event),
@@ -66,19 +66,19 @@ impl App {
                 self.discord.answer(user_id, accept);
             }
         }
-        Task::none()
+        Effect::none()
     }
 
     /// Applies a join invite or request from Discord (only with the Discord plugin on).
-    pub(crate) fn discord_event(&mut self, event: discord_ipc::Event) -> Task<Message> {
+    pub(crate) fn discord_event(&mut self, event: discord_ipc::Event) -> Effect {
         if !self.plugins.discord {
-            return Task::none();
+            return Effect::none();
         }
         match event {
             discord_ipc::Event::Join { secret } => {
                 if matches!(self.together.session, Session::Hosting { .. }) {
                     self.together.error = Some(t!("together.end_before_joining").into_owned());
-                    return Task::none();
+                    return Effect::none();
                 }
                 self.go_to(Screen::Together);
                 self.together.target = None;
@@ -91,14 +91,14 @@ impl App {
                 {
                     requests.push((user_id, name));
                 }
-                Task::none()
+                Effect::none()
             }
         }
     }
 
     /// Checks the address and port, then hosts, first asking for the public address when the
     /// user left it empty.
-    fn start_hosting(&mut self) -> Task<Message> {
+    fn start_hosting(&mut self) -> Effect {
         let together = &mut self.together;
         together.error = None;
         let Some(port) = together
@@ -108,18 +108,18 @@ impl App {
             .filter(|port| *port > 0)
         else {
             together.error = Some(t!("together.bad_port").into_owned());
-            return Task::none();
+            return Effect::none();
         };
         let address = together.settings.address.trim().to_string();
         if !address.is_empty() && !invite::is_address(&address) {
             together.error = Some(t!("together.bad_address").into_owned());
-            return Task::none();
+            return Effect::none();
         }
         let token = match invite::new_token() {
             Ok(token) => token,
             Err(error) => {
                 together.error = Some(error);
-                return Task::none();
+                return Effect::none();
             }
         };
         together.settings.address.clone_from(&address);
@@ -127,12 +127,12 @@ impl App {
         together.settings.save();
         if address.is_empty() {
             together.session = Session::FindingAddress { port, token };
-            return Task::perform(public_address(), |address| {
+            return Effect::perform(public_address(), |address| {
                 Message::Together(Event::AddressFound(address))
             });
         }
         self.host_at(address, port, token);
-        Task::none()
+        Effect::none()
     }
 
     fn host_at(&mut self, address: String, port: u16, token: String) {
@@ -172,7 +172,7 @@ impl App {
         }
     }
 
-    fn guest_event(&mut self, event: guest::Event) -> Task<Message> {
+    fn guest_event(&mut self, event: guest::Event) -> Effect {
         let together = &mut self.together;
         match event {
             guest::Event::Joined { host } => {
@@ -193,7 +193,7 @@ impl App {
                 together.error = (!reason.is_empty()).then_some(reason);
             }
         }
-        Task::none()
+        Effect::none()
     }
 
     /// The name guests and hosts see: the YouTube profile name, if known.
@@ -218,16 +218,16 @@ impl App {
 
     /// As a guest, plays what the host plays: the same song, near the same second, paused when
     /// the host is.
-    pub(crate) fn follow_host(&mut self) -> Task<Message> {
+    pub(crate) fn follow_host(&mut self) -> Effect {
         if !self.together.is_guest() {
-            return Task::none();
+            return Effect::none();
         }
         let Some((state, received)) = self.together.target.clone() else {
-            return Task::none();
+            return Effect::none();
         };
         let Some(track) = state.track.as_ref().and_then(Track::checked) else {
             self.set_playing(false);
-            return Task::none();
+            return Effect::none();
         };
         let playing = self
             .online
@@ -235,7 +235,7 @@ impl App {
             .map(|playing| playing.id.as_str());
         if playing != Some(track.id.as_str()) {
             if self.online.shared_view().loading == Some(track.id.as_str()) {
-                return Task::none();
+                return Effect::none();
             }
             return self.online.play_queue(vec![track], 0);
         }
@@ -252,7 +252,7 @@ impl App {
             self.seek(expected as f32 / 1000.0);
         }
         self.set_playing(state.playing);
-        Task::none()
+        Effect::none()
     }
 }
 

@@ -8,8 +8,9 @@
 mod github;
 mod install;
 
+use crate::effect::Effect;
 use iced::widget::{button, column, container, row, text, toggler};
-use iced::{Center, Element, Fill, Task};
+use iced::{Center, Element, Fill};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
@@ -123,14 +124,14 @@ async fn check() -> Result<(Release, Kind), String> {
 
 impl App {
     /// The check at start, unless turned off.
-    pub(crate) fn check_for_update_at_start(&mut self) -> Task<Message> {
+    pub(crate) fn check_for_update_at_start(&mut self) -> Effect {
         if !self.updater.settings.check_at_start || cfg!(test) {
-            return Task::none();
+            return Effect::none();
         }
         self.update_event(Event::Check { asked: false })
     }
 
-    pub(crate) fn update_event(&mut self, event: Event) -> Task<Message> {
+    pub(crate) fn update_event(&mut self, event: Event) -> Effect {
         let updater = &mut self.updater;
         match event {
             // Checking again while installing would drop the install's result and offer the
@@ -138,16 +139,16 @@ impl App {
             Event::Check { .. }
                 if matches!(updater.phase, Phase::Installing(_) | Phase::Installed(_)) =>
             {
-                Task::none()
+                Effect::none()
             }
             Event::Check { asked } => {
                 updater.phase = Phase::Checking;
                 updater.hidden = false;
-                Task::perform(check(), move |result| {
+                Effect::perform(check(), move |result| {
                     Message::Update(Event::Checked { asked, result })
                 })
             }
-            Event::Checked { .. } if !matches!(updater.phase, Phase::Checking) => Task::none(),
+            Event::Checked { .. } if !matches!(updater.phase, Phase::Checking) => Effect::none(),
             Event::Checked { asked, result } => {
                 updater.phase = match result {
                     Ok((release, kind)) => offer(release, kind, asked, &updater.settings),
@@ -155,27 +156,27 @@ impl App {
                     // A failed check at start (offline, GitHub busy) is not worth a word.
                     Err(_) => Phase::Idle,
                 };
-                Task::none()
+                Effect::none()
             }
             Event::Install => match std::mem::take(&mut updater.phase) {
                 Phase::Available(release, Kind::Manual) => {
                     let _ = crate::platform::open_url(&release.page);
                     updater.phase = Phase::Available(release, Kind::Manual);
-                    Task::none()
+                    Effect::none()
                 }
                 Phase::Available(release, kind) => {
                     let Some(asset) = install::asset_for(&release, kind).cloned() else {
                         updater.phase = Phase::Available(release, kind);
-                        return Task::none();
+                        return Effect::none();
                     };
                     updater.phase = Phase::Installing(release);
-                    Task::perform(install::install(asset, kind), |result| {
+                    Effect::perform(install::install(asset, kind), |result| {
                         Message::Update(Event::Installed(result))
                     })
                 }
                 other => {
                     updater.phase = other;
-                    Task::none()
+                    Effect::none()
                 }
             },
             Event::Installed(result) => {
@@ -183,32 +184,32 @@ impl App {
                     Phase::Installing(release) => release,
                     other => {
                         updater.phase = other;
-                        return Task::none();
+                        return Effect::none();
                     }
                 };
                 match result {
                     Ok(Outcome::Installed) => {
                         updater.phase = Phase::Installed(release);
-                        Task::none()
+                        Effect::none()
                     }
                     // The Windows installer replaces Encore and starts it again.
-                    Ok(Outcome::InstallerStarted) => iced::exit(),
+                    Ok(Outcome::InstallerStarted) => Effect::Window(crate::effect::WindowOp::Quit),
                     Err(error) => {
                         updater.phase = Phase::Failed(error);
-                        Task::none()
+                        Effect::none()
                     }
                 }
             }
             Event::Restart => match install::restart() {
-                Ok(()) => iced::exit(),
+                Ok(()) => Effect::Window(crate::effect::WindowOp::Quit),
                 Err(error) => {
                     updater.phase = Phase::Failed(error.to_string());
-                    Task::none()
+                    Effect::none()
                 }
             },
             Event::Later => {
                 updater.hidden = true;
-                Task::none()
+                Effect::none()
             }
             Event::Skip => {
                 if let Phase::Available(release, _) = &updater.phase {
@@ -216,18 +217,18 @@ impl App {
                     updater.settings.save();
                 }
                 updater.hidden = true;
-                Task::none()
+                Effect::none()
             }
             Event::Notes => {
                 if let Phase::Available(release, _) | Phase::Installed(release) = &updater.phase {
                     let _ = crate::platform::open_url(&release.page);
                 }
-                Task::none()
+                Effect::none()
             }
             Event::ToggleCheckAtStart(on) => {
                 updater.settings.check_at_start = on;
                 updater.settings.save();
-                Task::none()
+                Effect::none()
             }
         }
     }

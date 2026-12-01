@@ -1,9 +1,10 @@
 //! The line under the song playing ("Artist, Artist · Album") with each artist's name a link:
 //! clicking it opens the artist's page, like YouTube Music's player.
 
+use crate::effect::Effect;
+use iced::Color;
 use iced::widget::text::{Rich, Span, Wrapping};
 use iced::widget::{rich_text, span};
-use iced::{Color, Task};
 
 use crate::song::Song;
 use crate::youtube::{self, SongPlace};
@@ -43,28 +44,28 @@ fn spans<'a>(artists: Vec<&'a str>, album: &'a str) -> Vec<Span<'a, String>> {
 impl App {
     /// An artist's name was clicked under the song playing: their page opens in the main view,
     /// leaving the now playing page and the immersive view.
-    pub(crate) fn go_to_artist(&mut self, name: String) -> Task<Message> {
+    pub(crate) fn go_to_artist(&mut self, name: String) -> Effect {
         let Some(client) = self.online.client() else {
-            return Task::none();
+            return Effect::none();
         };
         let Some(track) = self.online.playing_track() else {
-            return Task::none();
+            return Effect::none();
         };
-        let find = Task::perform(
+        let find = Effect::perform(
             youtube::place_of_song(client, track.id.clone(), SongPlace::Artist(Some(name))),
             Message::SongPlaceFound,
         );
         let leave_page = if self.page.is_some() {
             self.close_page()
         } else {
-            Task::none()
+            Effect::none()
         };
         let leave_immersive = if self.immersive {
             self.set_immersive(false)
         } else {
-            Task::none()
+            Effect::none()
         };
-        Task::batch([leave_page, leave_immersive, find])
+        Effect::batch([leave_page, leave_immersive, find])
     }
 }
 

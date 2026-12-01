@@ -1,7 +1,7 @@
 //! Playing: what happens when a song starts or ends, previous and next, seeking, and keeping
 //! the lyrics and the clock on the song.
 
-use iced::Task;
+use crate::effect::Effect;
 use rust_i18n::t;
 
 use crate::clock::Playback;
@@ -24,7 +24,7 @@ impl App {
         &mut self,
         index: usize,
         song: Result<crate::silence::SongFile, String>,
-    ) -> Task<Message> {
+    ) -> Effect {
         match self.online.audio_ready(index, song) {
             crate::online::Ready::Started(track, prefetch) => {
                 self.failed_in_a_row = 0;
@@ -33,20 +33,20 @@ impl App {
                 if self.online.held() {
                     self.playback.is_playing = false;
                 }
-                Task::batch([prefetch, started])
+                Effect::batch([prefetch, started])
             }
             crate::online::Ready::Failed {
                 index,
                 title,
                 error,
             } => self.song_failed(index, &title, &error),
-            crate::online::Ready::Ignored => Task::none(),
+            crate::online::Ready::Ignored => Effect::none(),
         }
     }
 
     /// A song could not be played: the next one plays instead, as YouTube Music does with songs
     /// that are gone. After a few in a row (no connection, yt-dlp broken) it stops and says why.
-    fn song_failed(&mut self, index: usize, title: &str, error: &str) -> Task<Message> {
+    fn song_failed(&mut self, index: usize, title: &str, error: &str) -> Effect {
         self.failed_in_a_row += 1;
         let next = (self.failed_in_a_row < FAILURES_BEFORE_STOPPING)
             .then(|| self.online.skip_failed(index))
@@ -63,16 +63,16 @@ impl App {
         let held = self.online.held();
         let play = self.online.play(next);
         self.online.hold(held);
-        Task::batch([toast, play])
+        Effect::batch([toast, play])
     }
 
     /// mpv could not open the playing song's file: it fails like a song that did not download.
-    pub(super) fn song_not_opened(&mut self) -> Task<Message> {
+    pub(super) fn song_not_opened(&mut self) -> Effect {
         let Some(track) = self.online.playing_track().cloned() else {
-            return Task::none();
+            return Effect::none();
         };
         let Some(index) = self.online.playing_index() else {
-            return Task::none();
+            return Effect::none();
         };
         self.song_failed(index, &track.title, &t!("online.not_opened"))
     }
@@ -101,15 +101,15 @@ impl App {
     }
 
     /// Shows the song mpv went on into with no gap, once it does.
-    pub(super) fn went_on(&mut self) -> Option<Task<Message>> {
+    pub(super) fn went_on(&mut self) -> Option<Effect> {
         let (track, prefetch) = self.online.went_on()?;
         let started = self.song_started(track);
-        Some(Task::batch([prefetch, started]))
+        Some(Effect::batch([prefetch, started]))
     }
 
     /// Shows a song that just started (by itself or by crossfading into it): the player bar,
     /// the background and the lyrics, and tells Last.fm.
-    pub(super) fn song_started(&mut self, track: SearchTrack) -> Task<Message> {
+    pub(super) fn song_started(&mut self, track: SearchTrack) -> Effect {
         if let Some(skip) = self.show_rating(&track) {
             return skip;
         }
@@ -121,14 +121,14 @@ impl App {
         let large_cover = track
             .cover_url
             .as_deref()
-            .map_or_else(Task::none, |url| self.online.fetch_large_cover(url));
+            .map_or_else(Effect::none, |url| self.online.fetch_large_cover(url));
         self.now_playing = Song::from_search(&track, cover);
         self.sound.format = None;
         let looks = match track.cover_url.as_deref() {
             Some(url) => self.look_at_cover(url),
             None => {
                 self.set_cover_looks((None, None));
-                Task::none()
+                Effect::none()
             }
         };
         let duration = track.duration;
@@ -144,7 +144,7 @@ impl App {
         let now_playing = if self.plugins.lastfm {
             self.lastfm.track_started(&track)
         } else {
-            Task::none()
+            Effect::none()
         };
         let notice = if self.plugins.notifications {
             let image_path = self
@@ -154,7 +154,7 @@ impl App {
                 .and_then(|url| url.strip_prefix("file://"))
                 .filter(|path| std::path::Path::new(path).exists())
                 .map(str::to_string);
-            Task::perform(
+            Effect::perform(
                 notifications::show(notifications::SongNotice {
                     title: track.title.clone(),
                     artist: track.artist.clone(),
@@ -164,27 +164,27 @@ impl App {
                 |()| Message::NotificationShown,
             )
         } else {
-            Task::none()
+            Effect::none()
         };
         self.skip_segments = None;
         let segments = if self.plugins.sponsorblock {
             let id = track.id.clone();
-            Task::perform(sponsorblock::fetch(id.clone()), move |segments| {
+            Effect::perform(sponsorblock::fetch(id.clone()), move |segments| {
                 Message::SegmentsLoaded(id.clone(), segments)
             })
         } else {
-            Task::none()
+            Effect::none()
         };
         self.visualizer.clear();
         let visualizer = self.visualize_playing();
         let video = self.find_video();
         let id = track.id.clone();
         let translation = self.fetch_translation(&id);
-        let lyrics = Task::perform(
+        let lyrics = Effect::perform(
             lyrics_source::fetch(track, self.online.client()),
             move |lyrics| Message::LyricsLoaded(id.clone(), lyrics),
         );
-        Task::batch([
+        Effect::batch([
             looks,
             lyrics,
             translation,
@@ -230,7 +230,7 @@ impl App {
     }
 
     /// A song ended: plays it again with repeat one, else the next one.
-    pub(super) fn song_finished(&mut self) -> Task<Message> {
+    pub(super) fn song_finished(&mut self) -> Effect {
         if self.sound.settings.repeat == Repeat::One
             && let Some(index) = self.online.playing_index()
         {
@@ -241,7 +241,7 @@ impl App {
 
     /// The previous button: back to the start of the song, or to the previous song when the
     /// current one has just begun.
-    pub(super) fn previous(&mut self) -> Task<Message> {
+    pub(super) fn previous(&mut self) -> Effect {
         const RESTART_AFTER: u32 = 3;
         let wrap = self.sound.settings.repeat == Repeat::All;
         if self.position_ms() / 1000 < RESTART_AFTER {
@@ -252,11 +252,11 @@ impl App {
             } else if self.demo.on {
                 let count = self.demo.tracks.len();
                 self.show_sample((self.demo.current + count - 1) % count);
-                return Task::none();
+                return Effect::none();
             }
         }
         self.seek(0.0);
-        Task::none()
+        Effect::none()
     }
 
     /// Plays or pauses, if it is not doing so already.
@@ -280,20 +280,20 @@ impl App {
     }
 
     /// Plays the next song of the queue, if there is one (after the last one only with repeat).
-    pub(crate) fn play_next_online(&mut self) -> Task<Message> {
+    pub(crate) fn play_next_online(&mut self) -> Effect {
         let wrap = self.sound.settings.repeat != Repeat::Off;
         match self.online.next_index(wrap) {
             Some(next) => self.online.play(next),
             None => {
                 self.playback.is_playing = false;
-                Task::none()
+                Effect::none()
             }
         }
     }
 
     /// Downloads the covers of the open collection's songs in sight; the others wait until the
     /// list is scrolled to them.
-    pub(crate) fn fetch_covers_in_sight(&mut self) -> Task<Message> {
+    pub(crate) fn fetch_covers_in_sight(&mut self) -> Effect {
         let count = self.online.collection().0.map_or(0, |c| c.tracks.len());
         let order = self.song_order.order();
         let shown = self.song_order.shown(count);

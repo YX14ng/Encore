@@ -9,7 +9,7 @@ mod suggestions;
 
 use std::collections::{HashMap, HashSet};
 
-use iced::Task;
+use crate::effect::Effect;
 use iced::widget::image;
 use rust_i18n::t;
 use rustypipe::client::RustyPipe;
@@ -161,15 +161,15 @@ impl Online {
     }
 
     /// Updates the query and asks YouTube Music for suggestions.
-    pub fn query_changed(&mut self, query: String) -> Task<Message> {
+    pub fn query_changed(&mut self, query: String) -> Effect {
         self.query = query;
         let request = self.suggestions.typed(&self.query);
         let typed = self.query.trim().to_string();
         let Some(client) = self.client.clone().filter(|_| !typed.is_empty()) else {
             self.suggestions.clear();
-            return Task::none();
+            return Effect::none();
         };
-        Task::perform(youtube::suggestions(client, typed), move |result| {
+        Effect::perform(youtube::suggestions(client, typed), move |result| {
             Message::SuggestionsLoaded(request, result)
         })
     }
@@ -202,34 +202,30 @@ impl Online {
     }
 
     /// Runs a search for the current query.
-    pub fn search(&mut self) -> Task<Message> {
+    pub fn search(&mut self) -> Effect {
         self.suggestions.clear();
         let query = self.query.trim().to_string();
         if query.is_empty() {
-            return Task::none();
+            return Effect::none();
         }
         let Some(client) = self.client.clone() else {
             self.status = Status::Failed(t!("online.client_not_started").into_owned());
-            return Task::none();
+            return Effect::none();
         };
         self.status = Status::Loading;
         self.filter = Filter::All;
         self.page = SearchPage::default();
         self.searches += 1;
         let search = self.searches;
-        Task::perform(youtube::search_all(client, query), move |result| {
+        Effect::perform(youtube::search_all(client, query), move |result| {
             Message::SearchFinished(search, result)
         })
     }
 
     /// Shows the results of search number `search` and starts downloading their images.
-    pub fn search_finished(
-        &mut self,
-        search: u64,
-        result: Result<SearchPage, String>,
-    ) -> Task<Message> {
+    pub fn search_finished(&mut self, search: u64, result: Result<SearchPage, String>) -> Effect {
         if search != self.searches {
-            return Task::none();
+            return Effect::none();
         }
         match result {
             Ok(page) => {
@@ -261,7 +257,7 @@ impl Online {
             }
             Err(error) => {
                 self.status = Status::Failed(error);
-                Task::none()
+                Effect::none()
             }
         }
     }
@@ -281,7 +277,7 @@ impl Online {
     }
 
     /// Downloads images again even if they were asked for before (their bytes went missing).
-    pub fn refetch_images(&mut self, urls: Vec<String>) -> Task<Message> {
+    pub fn refetch_images(&mut self, urls: Vec<String>) -> Effect {
         for url in &urls {
             self.requested_images.remove(url);
         }
@@ -289,17 +285,17 @@ impl Online {
     }
 
     /// Downloads images that were not asked for yet.
-    pub fn fetch_images(&mut self, urls: Vec<String>) -> Task<Message> {
+    pub fn fetch_images(&mut self, urls: Vec<String>) -> Effect {
         let tasks: Vec<_> = urls
             .into_iter()
             .filter(|url| self.requested_images.insert(url.clone()))
             .map(|url| {
-                Task::perform(download::bytes(url.clone()), move |bytes| {
+                Effect::perform(download::bytes(url.clone()), move |bytes| {
                     Message::ImageFetched(url.clone(), bytes)
                 })
             })
             .collect();
-        Task::batch(tasks)
+        Effect::batch(tasks)
     }
 
     /// Keeps a downloaded image. Returns `true` if it is the cover of the song that is playing.
@@ -322,10 +318,10 @@ impl Online {
     }
 
     /// Opens an album, artist or playlist.
-    pub fn open(&mut self, tile: Tile) -> Task<Message> {
+    pub fn open(&mut self, tile: Tile) -> Effect {
         let Some(client) = self.client.clone() else {
             self.collection_status = Status::Failed(t!("online.client_not_started").into_owned());
-            return Task::none();
+            return Effect::none();
         };
         self.leave_collection();
         self.play_when_loaded = false;
@@ -333,9 +329,9 @@ impl Online {
         self.opened_from = Some(tile.clone());
         // Opened lately: shown as it was left at once, then replaced by a fresh copy.
         if let Some(kept) = self.recent.get(&tile.id).cloned() {
-            return Task::batch([
+            return Effect::batch([
                 self.collection_loaded(Ok(kept)),
-                Task::perform(
+                Effect::perform(
                     youtube::open_whole(client, tile),
                     Message::CollectionRefreshed,
                 ),
@@ -345,8 +341,8 @@ impl Online {
         self.collection_status = Status::Loading;
         let id = tile.id.clone();
         self.opening = Some(id.clone());
-        Task::batch([
-            Task::perform(youtube::open(client, tile), move |opened| {
+        Effect::batch([
+            Effect::perform(youtube::open(client, tile), move |opened| {
                 Message::CollectionLoaded(id.clone(), opened)
             }),
             to_top(),
@@ -354,12 +350,12 @@ impl Online {
     }
 
     /// Opens a collection and plays it from the start once it is there.
-    pub fn open_and_play(&mut self, tile: Tile) -> Task<Message> {
+    pub fn open_and_play(&mut self, tile: Tile) -> Effect {
         let opened = self.open(tile);
         match &self.collection {
             Some(collection) if self.collection_status == Status::Done => {
                 let tracks = collection.tracks.clone();
-                Task::batch([opened, self.play_queue(tracks, 0)])
+                Effect::batch([opened, self.play_queue(tracks, 0)])
             }
             _ => {
                 self.play_when_loaded = true;
@@ -387,29 +383,29 @@ impl Online {
 
     /// A fresh copy of a collection that was shown from `recent`: it replaces the shown one if
     /// that is still open.
-    pub fn collection_refreshed(&mut self, fresh: Collection) -> Task<Message> {
+    pub fn collection_refreshed(&mut self, fresh: Collection) -> Effect {
         match &mut self.collection {
             Some(shown) if shown.id == fresh.id => {
                 if *shown != fresh {
                     *shown = fresh;
                 }
-                Task::none()
+                Effect::none()
             }
-            _ => Task::none(),
+            _ => Effect::none(),
         }
     }
 
     /// Shows a collection that is already known (a download), without asking YouTube.
-    pub fn show_collection(&mut self, collection: Collection) -> Task<Message> {
+    pub fn show_collection(&mut self, collection: Collection) -> Effect {
         self.leave_collection();
         self.play_when_loaded = false;
         self.opening = None;
         self.opened_from = None;
-        Task::batch([self.collection_loaded(Ok(collection)), to_top()])
+        Effect::batch([self.collection_loaded(Ok(collection)), to_top()])
     }
 
     /// Shows an opened collection and downloads its images.
-    pub fn collection_loaded(&mut self, result: Result<Collection, String>) -> Task<Message> {
+    pub fn collection_loaded(&mut self, result: Result<Collection, String>) -> Effect {
         match result {
             Ok(collection) => {
                 self.collection_status = Status::Done;
@@ -430,32 +426,32 @@ impl Online {
                 // A collection opens at its top: the covers of the first songs come now.
                 let first_rows =
                     crate::collection::rows_in_sight(crate::virtual_list::Scroll::default(), count);
-                let images = Task::batch([
+                let images = Effect::batch([
                     self.fetch_images(urls),
                     self.fetch_collection_covers(first_rows),
                 ]);
                 if let Some(tracks) = play {
-                    return Task::batch([images, self.play_queue(tracks, 0)]);
+                    return Effect::batch([images, self.play_queue(tracks, 0)]);
                 }
                 images
             }
             Err(error) => {
                 self.collection_status = Status::Failed(error);
-                Task::none()
+                Effect::none()
             }
         }
     }
 
     /// Asks YouTube for the next page of the open playlist.
-    pub fn load_more(&self, more: youtube::MoreTracks) -> Task<Message> {
+    pub fn load_more(&self, more: youtube::MoreTracks) -> Effect {
         match &self.client {
             Some(client) => {
                 let id = more.collection_id.clone();
-                Task::perform(youtube::more_tracks(client.clone(), more), move |page| {
+                Effect::perform(youtube::more_tracks(client.clone(), more), move |page| {
                     Message::MoreTracks(id.clone(), page)
                 })
             }
-            None => Task::none(),
+            None => Effect::none(),
         }
     }
 
@@ -477,10 +473,7 @@ impl Online {
     }
 
     /// Downloads the covers of the open collection's songs in `rows`.
-    pub fn fetch_collection_covers(
-        &mut self,
-        rows: impl IntoIterator<Item = usize>,
-    ) -> Task<Message> {
+    pub fn fetch_collection_covers(&mut self, rows: impl IntoIterator<Item = usize>) -> Effect {
         let urls = match &self.collection {
             Some(collection) => rows
                 .into_iter()
@@ -508,10 +501,10 @@ impl Online {
 
     /// Downloads the large cover for a song that started with cover `url`, dropping the one of
     /// the song before.
-    pub fn fetch_large_cover(&mut self, url: &str) -> Task<Message> {
+    pub fn fetch_large_cover(&mut self, url: &str) -> Effect {
         let large = youtube::large_cover(url);
         if large == self.large_cover {
-            return Task::none();
+            return Effect::none();
         }
         if let Some(old) = self.large_cover.take() {
             self.images.remove(&old);
@@ -603,9 +596,6 @@ impl Online {
 }
 
 /// Scrolls the collection screen back to its top, for a collection that just opened.
-fn to_top() -> Task<Message> {
-    iced::widget::operation::snap_to(
-        crate::collection::SCROLL_ID,
-        iced::widget::operation::RelativeOffset::START,
-    )
+fn to_top() -> Effect {
+    Effect::ScrollToTop(crate::effect::ScrollId::Collection)
 }
