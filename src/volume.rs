@@ -1,7 +1,7 @@
 //! The volume bar of the player: dragging it, turning the mouse wheel over it (by the step
 //! picked on the audio screen), and its percentage, shown while the pointer is over it.
 
-use iced::mouse::ScrollDelta;
+use crate::geometry::Scroll;
 use iced::widget::{container, mouse_area, row, slider, text, tooltip};
 use iced::{Center, Element, border};
 
@@ -17,10 +17,10 @@ const PIXELS_PER_NOTCH: f32 = 40.0;
 
 /// The whole notches of a scroll, keeping the rest in `pending` for the next one: a wheel
 /// sends lines, a touchpad many small pixel moves.
-pub fn notches(pending: &mut f32, delta: ScrollDelta) -> i32 {
+pub fn notches(pending: &mut f32, delta: Scroll) -> i32 {
     *pending += match delta {
-        ScrollDelta::Lines { y, .. } => y,
-        ScrollDelta::Pixels { y, .. } => y / PIXELS_PER_NOTCH,
+        Scroll::Lines(y) => y,
+        Scroll::Pixels(y) => y / PIXELS_PER_NOTCH,
     };
     let whole = pending.trunc();
     *pending -= whole;
@@ -52,7 +52,7 @@ pub fn bar(mute: Element<'static, Message>, controls: Controls) -> Element<'stat
         .style(|_| theme::panel(theme::hero()).border(border::rounded(6)));
     let slider = tooltip(slider, percent, tooltip::Position::Top);
     mouse_area(row![mute, slider].align_y(Center))
-        .on_scroll(Message::VolumeScrolled)
+        .on_scroll(|delta| Message::VolumeScrolled(delta.into()))
         .into()
 }
 
@@ -74,11 +74,11 @@ mod tests {
     #[test]
     fn touchpads_add_up_to_notches() {
         let mut pending = 0.0;
-        let small = ScrollDelta::Pixels { x: 0.0, y: 15.0 };
+        let small = Scroll::Pixels(15.0);
         assert_eq!(notches(&mut pending, small), 0);
         assert_eq!(notches(&mut pending, small), 0);
         assert_eq!(notches(&mut pending, small), 1, "45 pixels make a notch");
-        let wheel = ScrollDelta::Lines { x: 0.0, y: -1.0 };
+        let wheel = Scroll::Lines(-1.0);
         assert_eq!(
             notches(&mut pending, wheel),
             0,

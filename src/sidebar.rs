@@ -232,7 +232,8 @@ pub fn view<'a>(
                 for (index, playlist) in playlists.iter().enumerate() {
                     let item = NavItem::Playlist(index);
                     let swatch = container(space()).width(18).height(18).style(move |_| {
-                        container::background(playlist.color).border(border::rounded(4))
+                        container::background(iced::Color::from(playlist.color))
+                            .border(border::rounded(4))
                     });
                     content =
                         content.push(nav_button(swatch.into(), &playlist.name, item, selected));

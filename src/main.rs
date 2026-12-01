@@ -15,6 +15,7 @@ mod backdrop;
 mod browse;
 mod clock;
 mod collection;
+mod color;
 mod context_area;
 mod discord;
 mod discord_ipc;
@@ -45,6 +46,7 @@ mod notifications;
 mod now_playing;
 mod offline;
 mod online;
+mod palette;
 mod platform;
 mod playback_log;
 mod player;
@@ -285,7 +287,7 @@ enum Message {
     NowPlaying(now_playing::Event),
     Visualizer(visualizer::Event),
     Next,
-    WindowResized(iced::Size),
+    WindowResized(geometry::Size),
     SearchChanged(String),
     SuggestionsLoaded(u64, Result<Vec<String>, String>),
     PickSuggestion(String),
@@ -373,7 +375,7 @@ enum Message {
     VolumeChanged(f32),
     VolumeDone,
     /// The mouse wheel turned over the volume bar.
-    VolumeScrolled(iced::mouse::ScrollDelta),
+    VolumeScrolled(geometry::Scroll),
     ToggleMute,
     ToggleShuffle,
     CycleRepeat,
@@ -570,13 +572,13 @@ impl App {
 
 /// Reads the sample track's cover from disk: blurred for the home background, and its most
 /// colorful color for the accent.
-fn load_cover(track: &Track) -> (Option<image::Handle>, Option<iced::Color>) {
+fn load_cover(track: &Track) -> CoverLooks {
     cover_looks(fs::read(mock::cover_path(&track.cover)).ok().as_deref())
 }
 
 /// What a cover gives the interface: the blurred background and the accent color.
 /// The blurred background and the accent color of a cover.
-type CoverLooks = (Option<image::Handle>, Option<iced::Color>);
+type CoverLooks = (Option<image::Handle>, Option<color::Rgba>);
 
 fn cover_looks(bytes: Option<&[u8]>) -> CoverLooks {
     match bytes {

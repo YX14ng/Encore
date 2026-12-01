@@ -187,7 +187,7 @@ impl App {
                         self.looks.appearance.language.as_deref(),
                         &self.looks.themes,
                         &self.looks.theme_errors,
-                        self.looks.cover_color,
+                        self.looks.cover_color.map(Into::into),
                     ),
                     settings_view::Tab::Audio => audio_view::view(
                         &self.sound.settings,
@@ -375,7 +375,7 @@ impl App {
     /// The clock while playing, animation frames while something moves, window resizes and,
     /// in the immersive view, the Escape key.
     pub(crate) fn subscription(&self) -> Subscription<Message> {
-        let resize = window::resize_events().map(|(_id, size)| Message::WindowResized(size));
+        let resize = window::resize_events().map(|(_id, size)| Message::WindowResized(size.into()));
         // Escape closes a song's menu, else leaves the immersive view, else closes the now
         // playing page.
         let escape = if self.song_menu.is_some() {

@@ -4,11 +4,11 @@
 
 use std::path::PathBuf;
 
-use iced::Color;
+use crate::color::Rgba as Color;
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
-use crate::theme::{ENCORE, Palette};
+use crate::palette::{ENCORE, Palette};
 
 /// A theme the user can pick.
 #[derive(Debug, Clone, PartialEq)]

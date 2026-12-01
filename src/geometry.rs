@@ -24,3 +24,20 @@ impl From<Size> for iced::Size {
         Self::new(size.width, size.height)
     }
 }
+
+/// How far the mouse wheel or a touchpad scrolled, down being positive as the library reports
+/// it: whole lines for a wheel, pixels for a touchpad.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Scroll {
+    Lines(f32),
+    Pixels(f32),
+}
+
+impl From<iced::mouse::ScrollDelta> for Scroll {
+    fn from(delta: iced::mouse::ScrollDelta) -> Self {
+        match delta {
+            iced::mouse::ScrollDelta::Lines { y, .. } => Self::Lines(y),
+            iced::mouse::ScrollDelta::Pixels { y, .. } => Self::Pixels(y),
+        }
+    }
+}

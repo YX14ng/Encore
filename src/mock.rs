@@ -1,5 +1,5 @@
 //! Sample data for phase 1, read from the files in `assets/mock/`.
-use iced::Color;
+use crate::color::Rgba as Color;
 use std::path::PathBuf;
 
 /// A track that can be played.

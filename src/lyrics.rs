@@ -5,8 +5,8 @@ use iced::font::Weight;
 use iced::gradient::Linear;
 use std::time::Duration;
 
+use crate::geometry::Scroll;
 use iced::animation::{Animation, Easing};
-use iced::mouse::ScrollDelta;
 use iced::widget::{Column, button, column, container, mouse_area, scrollable, space, stack, text};
 use iced::{Color, Degrees, Element, Fill, Font, mouse};
 use rust_i18n::t;
@@ -154,10 +154,10 @@ pub fn scroll_animation(line: f32) -> Animation<f32> {
 
 /// How many lines a turn of the wheel (or a swipe on a touchpad) moves synced lyrics drawn in
 /// `style`: a notch is a line, pixels count by the line's height.
-pub fn scrolled_lines(delta: ScrollDelta, style: Style) -> f32 {
+pub fn scrolled_lines(delta: Scroll, style: Style) -> f32 {
     match delta {
-        ScrollDelta::Lines { y, .. } => -y,
-        ScrollDelta::Pixels { y, .. } => -y / style.row_height,
+        Scroll::Lines(y) => -y,
+        Scroll::Pixels(y) => -y / style.row_height,
     }
 }
 
@@ -220,7 +220,9 @@ pub fn view<'a>(
                 .width(style.width)
                 .padding([0, 16]);
             mouse_area(crate::lyrics_focus::LyricsFocus::new(list, scroll, FOCUS))
-                .on_scroll(move |delta| Message::LyricsScrolled(scrolled_lines(delta, style)))
+                .on_scroll(move |delta| {
+                    Message::LyricsScrolled(scrolled_lines(delta.into(), style))
+                })
                 .interaction(mouse::Interaction::Pointer)
                 .into()
         }

@@ -3,7 +3,7 @@
 
 use crate::effect::{Effect, WindowOp};
 
-use crate::{App, Message, cover_looks, offline, theme};
+use crate::{App, Message, cover_looks, offline};
 
 impl App {
     /// Enters or leaves the immersive view, switching the window to full screen and back.
@@ -123,7 +123,7 @@ impl App {
 
     /// Draws with the chosen theme and accent from the next frame on.
     pub(crate) fn apply_appearance(&mut self) {
-        theme::set_palette(
+        crate::palette::set_palette(
             self.looks
                 .appearance
                 .palette(&self.looks.themes, self.looks.cover_color),

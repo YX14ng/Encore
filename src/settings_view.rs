@@ -75,7 +75,7 @@ pub fn appearance<'a>(
     ];
     accents.extend(ACCENTS.iter().enumerate().map(|(index, color)| {
         swatch(
-            *color,
+            (*color).into(),
             appearance.accent == Accent::Fixed(index),
             Message::PickAccent(Accent::Fixed(index)),
         )
@@ -159,25 +159,27 @@ fn theme_card(each: &Theme, selected: bool) -> Element<'_, Message> {
             .height(Fill)
             .style(move |_| container::background(color))
     };
-    let accent_bar = container(space())
-        .width(40)
-        .height(6)
-        .style(move |_| container::background(palette.accent).border(border::rounded(3)));
+    let accent_bar = container(space()).width(40).height(6).style(move |_| {
+        container::background(iced::Color::from(palette.accent)).border(border::rounded(3))
+    });
     let center = container(
         column![
             accent_bar,
             container(space())
                 .width(70)
                 .height(6)
-                .style(move |_| container::background(palette.text_dim).border(border::rounded(3)))
+                .style(
+                    move |_| container::background(iced::Color::from(palette.text_dim))
+                        .border(border::rounded(3))
+                )
         ]
         .spacing(6),
     )
     .padding(10)
     .width(Fill)
     .height(Fill)
-    .style(move |_| container::background(palette.center));
-    let preview = container(row![block(palette.sidebar).width(34), center])
+    .style(move |_| container::background(iced::Color::from(palette.center)));
+    let preview = container(row![block(palette.sidebar.into()).width(34), center])
         .width(150)
         .height(84)
         .clip(true)

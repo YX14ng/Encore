@@ -1,98 +1,47 @@
 //! Encore's colors and shared styles.
 
-use std::sync::RwLock;
-
 use iced::widget::{button, container, slider, svg, toggler};
 use iced::{Background, Color, Font, Theme, border};
 
 /// The app's typeface, bundled in `assets/fonts/`.
 pub const INTER: Font = Font::with_name("Inter");
 
-/// The colors of the interface. Themes swap it while the app runs (see `themes.rs`); styles
-/// read it when they are drawn, so a new palette shows on the next frame.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Palette {
-    pub sidebar: Color,
-    pub center: Color,
-    pub lyrics: Color,
-    pub player: Color,
-    /// Placeholder squares behind covers that have not loaded.
-    pub hero: Color,
-    pub text: Color,
-    pub text_secondary: Color,
-    pub text_dim: Color,
-    pub accent: Color,
-    /// The color of hover tints and lines: white on dark themes, black on light ones.
-    pub ink: Color,
-    /// Whether iced's own widgets (scrollbars, text inputs) should use their light look.
-    pub light: bool,
-}
-
-/// Encore's own dark palette, the default.
-pub const ENCORE: Palette = Palette {
-    sidebar: Color::from_rgb8(0x13, 0x13, 0x15),
-    center: Color::from_rgb8(0x19, 0x19, 0x1c),
-    lyrics: Color::from_rgb8(0x15, 0x15, 0x17),
-    player: Color::from_rgb8(0x16, 0x16, 0x19),
-    hero: Color::from_rgb8(0x24, 0x24, 0x24),
-    text: Color::from_rgb8(0xf3, 0xf3, 0xf5),
-    text_secondary: Color::from_rgb8(0x9b, 0x9b, 0xa4),
-    text_dim: Color::from_rgb8(0x5f, 0x5f, 0x68),
-    accent: Color::from_rgb8(0xff, 0x44, 0x59),
-    ink: Color::WHITE,
-    light: false,
-};
-
-/// The palette in use. A global because iced's style closures have no way to receive it, and
-/// every view reads it while only the appearance settings write it.
-static PALETTE: RwLock<Palette> = RwLock::new(ENCORE);
-
-/// The palette in use.
-pub fn palette() -> Palette {
-    PALETTE.read().map(|palette| *palette).unwrap_or(ENCORE)
-}
-
-/// Switches the palette; the next frame draws with it.
-pub fn set_palette(palette: Palette) {
-    if let Ok(mut current) = PALETTE.write() {
-        *current = palette;
-    }
-}
+pub use crate::palette::palette;
 
 pub fn sidebar_bg() -> Color {
-    palette().sidebar
+    palette().sidebar.into()
 }
 
 pub fn center_bg() -> Color {
-    palette().center
+    palette().center.into()
 }
 
 pub fn lyrics_bg() -> Color {
-    palette().lyrics
+    palette().lyrics.into()
 }
 
 pub fn player_bg() -> Color {
-    palette().player
+    palette().player.into()
 }
 
 pub fn hero() -> Color {
-    palette().hero
+    palette().hero.into()
 }
 
 pub fn text_primary() -> Color {
-    palette().text
+    palette().text.into()
 }
 
 pub fn text_secondary() -> Color {
-    palette().text_secondary
+    palette().text_secondary.into()
 }
 
 pub fn text_dim() -> Color {
-    palette().text_dim
+    palette().text_dim.into()
 }
 
 pub fn accent() -> Color {
-    palette().accent
+    palette().accent.into()
 }
 
 /// Dividers and outlines.
@@ -102,10 +51,7 @@ pub fn line() -> Color {
 
 /// The ink color (white or black) at `alpha`, for hover and selection tints.
 pub fn tint(alpha: f32) -> Color {
-    Color {
-        a: alpha,
-        ..palette().ink
-    }
+    palette().ink.with_alpha(alpha).into()
 }
 
 /// A container style with a solid background and Encore's text color.
