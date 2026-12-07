@@ -71,6 +71,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.7" date="2026-12-07">
+      <description>
+        <p>Last.fm is set up inside Encore: the account screen opens Last.fm's page for a free API account, takes its key and secret, and goes straight on to the approval page. The account screen now scrolls as a whole, so the Last.fm part stays within reach in a small window. Flatpak builds of Encore leave updates to Flathub.</p>
+      </description>
+    </release>
     <release version="0.9.6" date="2026-12-07">
       <description>
         <p>Scrolling the lyrics while the music is paused no longer jumps straight back to the line being sung. When Encore breaks it writes what happened to crash.log in its cache folder, for a bug report. On Windows, the yt-dlp that comes with Encore updates itself once a day, so a change on YouTube's side does not stop songs from downloading until the next Encore.</p>
