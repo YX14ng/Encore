@@ -2,15 +2,14 @@
 //! sent (kept on disk, so nothing is lost offline) and the Last.fm part of the account screen.
 //! The API itself lives in `lastfm.rs`.
 
+mod view;
+
 use crate::effect::Effect;
-use iced::font::Weight;
-use iced::widget::{column, text};
-use iced::{Element, Font};
 use rust_i18n::t;
 
+use crate::Message;
 use crate::lastfm::{self, ApiError, Credentials, Scrobble, Session};
 use crate::youtube::SearchTrack;
-use crate::{Message, library, theme};
 
 const SESSION_FILE: &str = "session.json";
 const PENDING_FILE: &str = "pending.json";
@@ -83,8 +82,8 @@ impl Listen {
 /// Whether Encore can scrobble.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
-    /// The API account is not in the environment; the text says what is missing.
-    MissingKeys(String),
+    /// There is no API account yet: the account screen asks for one.
+    NeedsKeys,
     SignedOut,
     /// Waiting for the user to approve Encore on the Last.fm page.
     Connecting,
@@ -101,6 +100,16 @@ pub enum Event {
     Connected(Result<lastfm::Session, String>),
     /// Disconnect button.
     Disconnect,
+    /// The API key field changed.
+    KeyTyped(String),
+    /// The shared secret field changed.
+    SecretTyped(String),
+    /// The button that opens Last.fm's page for making an API account.
+    OpenApiPage,
+    /// Save and connect: keeps the API account typed in and starts the sign-in.
+    SaveKeys,
+    /// Forgets the API account (and the session made with it), to enter another one.
+    ForgetKeys,
     /// Last.fm answered the "now playing" notice.
     Answered(Result<(), ApiError>),
     /// Last.fm answered a batch of listens.
@@ -110,6 +119,10 @@ pub enum Event {
 /// The Last.fm connection, the song being listened to and the listens not sent yet.
 pub struct LastFm {
     credentials: Option<Credentials>,
+    /// The API account comes from the environment, so the screen does not offer to change it.
+    keys_in_env: bool,
+    /// What is typed into the API account fields, and why it was refused.
+    form: KeyForm,
     status: Status,
     listen: Option<Listen>,
     pending: Vec<Scrobble>,
@@ -121,22 +134,28 @@ pub struct LastFm {
     last_error: Option<String>,
 }
 
+/// The API account fields of the account screen.
+#[derive(Debug, Default)]
+struct KeyForm {
+    api_key: String,
+    secret: String,
+    error: Option<String>,
+}
+
 impl LastFm {
-    /// Reads the API account from the environment and the saved session and queue from disk.
-    /// Without the API account, the account screen says which variables are missing.
+    /// Reads the API account, the saved session and the queue from disk. Without the API
+    /// account, the account screen asks for one.
     pub fn load() -> Self {
-        let (credentials, status) = match Credentials::from_env() {
-            Ok(credentials) => {
-                let status = match lastfm::load::<Session>(SESSION_FILE) {
-                    Some(session) => Status::Connected(session),
-                    None => Status::SignedOut,
-                };
-                (Some(credentials), status)
-            }
-            Err(error) => (None, Status::MissingKeys(error)),
+        let credentials = Credentials::load();
+        let status = match (&credentials, lastfm::load::<Session>(SESSION_FILE)) {
+            (None, _) => Status::NeedsKeys,
+            (Some(_), Some(session)) => Status::Connected(session),
+            (Some(_), None) => Status::SignedOut,
         };
         Self {
             credentials,
+            keys_in_env: Credentials::in_env(),
+            form: KeyForm::default(),
             status,
             listen: None,
             pending: lastfm::load(PENDING_FILE).unwrap_or_default(),
@@ -151,6 +170,16 @@ impl LastFm {
             Event::Connect => return self.connect(),
             Event::Connected(result) => return self.connected(result),
             Event::Disconnect => self.disconnect(),
+            Event::KeyTyped(text) => self.form.api_key = text,
+            Event::SecretTyped(text) => self.form.secret = text,
+            Event::OpenApiPage => {
+                // Tests never open a browser.
+                if !cfg!(test) {
+                    let _ = crate::platform::open_url(lastfm::API_ACCOUNT_PAGE);
+                }
+            }
+            Event::SaveKeys => return self.save_keys(),
+            Event::ForgetKeys => self.forget_keys(),
             Event::Answered(result) => self.answered(result),
             Event::Scrobbled(result) => return self.scrobbled(result),
         }
@@ -184,6 +213,35 @@ impl LastFm {
                 Effect::none()
             }
         }
+    }
+
+    /// Keeps the API account typed in, if it looks like one, and goes straight on to the
+    /// sign-in, which opens Last.fm's approval page.
+    fn save_keys(&mut self) -> Effect {
+        let credentials = match Credentials::entered(&self.form.api_key, &self.form.secret) {
+            Ok(credentials) => credentials,
+            Err(error) => {
+                self.form.error = Some(error);
+                return Effect::none();
+            }
+        };
+        if let Err(error) = credentials.save() {
+            self.form.error = Some(t!("scrobbler.save_keys_failed", error = error).into_owned());
+            return Effect::none();
+        }
+        self.form = KeyForm::default();
+        self.credentials = Some(credentials);
+        self.status = Status::SignedOut;
+        self.connect()
+    }
+
+    /// Forgets the API account entered in Encore and the session made with it. Listens not
+    /// sent yet stay queued.
+    fn forget_keys(&mut self) {
+        Credentials::forget();
+        lastfm::remove(SESSION_FILE);
+        self.credentials = None;
+        self.status = Status::NeedsKeys;
     }
 
     /// Forgets the session. Listens not sent yet stay queued for the next connection.
@@ -313,53 +371,6 @@ impl LastFm {
             self.last_error = Some(t!("scrobbler.save_queue_failed", error = error).into_owned());
         }
     }
-
-    /// The Last.fm part of the account screen.
-    pub fn view(&self) -> Element<'_, Message> {
-        let title = text("Last.fm").size(20).font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        });
-        let mut content = column![title].spacing(14).padding([8, 32]).max_width(720);
-
-        content = match &self.status {
-            Status::MissingKeys(error) => content
-                .push(text(t!("scrobbler.missing_keys", error = error)).color(theme::accent())),
-            Status::SignedOut => content
-                .push(library::note(t!("scrobbler.connect_note")))
-                .push(library::accent_button(
-                    t!("scrobbler.connect"),
-                    Message::LastFm(Event::Connect),
-                )),
-            Status::Connecting => content.push(library::note(t!("scrobbler.approve"))),
-            Status::Connected(session) => content
-                .push(library::note(t!(
-                    "scrobbler.scrobbling_as",
-                    name = session.name
-                )))
-                .push(library::accent_button(
-                    t!("scrobbler.disconnect"),
-                    Message::LastFm(Event::Disconnect),
-                )),
-            Status::Failed(error) => content
-                .push(text(t!("scrobbler.connect_failed", error = error)).color(theme::accent()))
-                .push(library::accent_button(
-                    t!("scrobbler.connect"),
-                    Message::LastFm(Event::Connect),
-                )),
-        };
-
-        if !self.pending.is_empty() {
-            content = content.push(library::note(match self.pending.len() {
-                1 => t!("scrobbler.pending_one"),
-                count => t!("scrobbler.pending_many", count = count),
-            }));
-        }
-        if let Some(error) = &self.last_error {
-            content = content.push(text(error).size(13).color(theme::text_secondary()));
-        }
-        content.into()
-    }
 }
 
 #[cfg(test)]
@@ -454,6 +465,31 @@ mod tests {
             let _ = lastfm.progress(position);
         }
         assert!(lastfm.pending.is_empty());
+    }
+
+    #[test]
+    fn an_api_account_typed_in_signs_in_at_once() {
+        let mut lastfm = LastFm::load();
+        let _ = lastfm.event(Event::ForgetKeys);
+        assert_eq!(lastfm.status, Status::NeedsKeys);
+        let key = "0123456789abcdef0123456789abcdef";
+        let _ = lastfm.event(Event::KeyTyped(key.to_string()));
+        let _ = lastfm.event(Event::SecretTyped("too short".to_string()));
+        let _ = lastfm.event(Event::SaveKeys);
+        assert_eq!(
+            lastfm.status,
+            Status::NeedsKeys,
+            "a wrong secret is not kept"
+        );
+        assert!(lastfm.form.error.is_some());
+        let _ = lastfm.event(Event::SecretTyped(key.to_string()));
+        let _ = lastfm.event(Event::SaveKeys);
+        assert_eq!(lastfm.status, Status::Connecting);
+        assert!(lastfm.credentials.is_some());
+        assert!(lastfm.form.api_key.is_empty() && lastfm.form.error.is_none());
+        let _ = lastfm.event(Event::ForgetKeys);
+        assert_eq!(lastfm.status, Status::NeedsKeys);
+        assert!(lastfm.credentials.is_none());
     }
 
     #[test]

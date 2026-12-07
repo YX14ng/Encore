@@ -179,7 +179,8 @@ impl App {
             Screen::Together => together::view(&self.together),
             Screen::Explore => explore::view(&self.explore, self.online.shared_view()),
             Screen::Genre => explore::genre_view(&self.explore, self.online.shared_view()),
-            Screen::Account => column![
+            // One scroll for both, so a short window still reaches the Last.fm fields.
+            Screen::Account => iced::widget::scrollable(column![
                 library::account_view(
                     &self.account,
                     self.session_notes(),
@@ -187,7 +188,8 @@ impl App {
                     self.profile_photo(),
                 ),
                 self.lastfm.view()
-            ]
+            ])
+            .height(Fill)
             .into(),
         };
 

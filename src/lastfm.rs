@@ -28,38 +28,74 @@ const TOKEN_NOT_AUTHORIZED: u32 = 14;
 const TEMPORARILY_UNAVAILABLE: u32 = 16;
 const RATE_LIMITED: u32 = 29;
 
-/// The API account Encore talks to Last.fm with, from the environment.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Where the API account entered in Encore is kept, beside the session.
+const API_FILE: &str = "api.json";
+/// The page where a Last.fm user makes an API account of their own.
+pub const API_ACCOUNT_PAGE: &str = "https://www.last.fm/api/account/create";
+
+/// The API account Encore talks to Last.fm with: the user's own, entered on the account screen
+/// (or in the environment). Last.fm gives every account a key and a secret of 32 hexadecimal
+/// digits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Credentials {
     pub api_key: String,
     pub secret: String,
 }
 
 impl Credentials {
-    /// Reads `ENCORE_LASTFM_API_KEY` and `ENCORE_LASTFM_API_SECRET`. The error names the
-    /// variables that are missing.
-    pub fn from_env() -> Result<Self, String> {
+    /// `ENCORE_LASTFM_API_KEY` and `ENCORE_LASTFM_API_SECRET` when both are set (they win, for
+    /// whoever keeps them there), else the account entered in Encore.
+    pub fn load() -> Option<Self> {
+        Self::from_env().or_else(|| load(API_FILE))
+    }
+
+    /// Whether the account comes from the environment, which Encore cannot change.
+    pub fn in_env() -> bool {
+        Self::from_env().is_some()
+    }
+
+    fn from_env() -> Option<Self> {
         Self::from_values(std::env::var(KEY_VAR).ok(), std::env::var(SECRET_VAR).ok())
     }
 
-    fn from_values(api_key: Option<String>, secret: Option<String>) -> Result<Self, String> {
-        let present = |value: Option<String>| value.filter(|value| !value.trim().is_empty());
-        match (present(api_key), present(secret)) {
-            (Some(api_key), Some(secret)) => Ok(Self {
-                api_key: api_key.trim().to_string(),
-                secret: secret.trim().to_string(),
-            }),
-            (None, None) => Err(t!(
-                "lastfm.variables_missing",
-                key = KEY_VAR,
-                secret = SECRET_VAR
-            )
-            .into_owned()),
-            (None, Some(_)) => Err(t!("lastfm.variable_missing", variable = KEY_VAR).into_owned()),
-            (Some(_), None) => {
-                Err(t!("lastfm.variable_missing", variable = SECRET_VAR).into_owned())
-            }
+    fn from_values(api_key: Option<String>, secret: Option<String>) -> Option<Self> {
+        let present = |value: Option<String>| {
+            value
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        };
+        Some(Self {
+            api_key: present(api_key)?,
+            secret: present(secret)?,
+        })
+    }
+
+    /// The account pasted on the account screen; the error says which value does not look
+    /// like what Last.fm shows.
+    pub fn entered(api_key: &str, secret: &str) -> Result<Self, String> {
+        let (api_key, secret) = (api_key.trim(), secret.trim());
+        let looks_right =
+            |value: &str| value.len() == 32 && value.chars().all(|c| c.is_ascii_hexdigit());
+        if !looks_right(api_key) {
+            return Err(t!("lastfm.bad_value", field = t!("scrobbler.api_key")).into_owned());
         }
+        if !looks_right(secret) {
+            return Err(t!("lastfm.bad_value", field = t!("scrobbler.shared_secret")).into_owned());
+        }
+        Ok(Self {
+            api_key: api_key.to_ascii_lowercase(),
+            secret: secret.to_ascii_lowercase(),
+        })
+    }
+
+    /// Keeps the account for the next start, readable only by the user.
+    pub fn save(&self) -> Result<(), String> {
+        save(API_FILE, self)
+    }
+
+    /// Forgets the account entered in Encore.
+    pub fn forget() {
+        remove(API_FILE);
     }
 }
 
@@ -345,20 +381,24 @@ mod tests {
     }
 
     #[test]
-    fn names_the_missing_variables() {
+    fn reads_the_environment_only_with_both_values() {
         let set = |value: &str| Some(value.to_string());
-        assert!(Credentials::from_values(set("k"), set("s")).is_ok());
-        assert_eq!(
-            Credentials::from_values(None, set("s")),
-            Err(format!("{KEY_VAR} is not set"))
-        );
-        assert_eq!(
-            Credentials::from_values(set("k"), set("  ")),
-            Err(format!("{SECRET_VAR} is not set"))
+        assert!(Credentials::from_values(set(" k "), set("s")).is_some_and(|c| c.api_key == "k"));
+        assert_eq!(Credentials::from_values(None, set("s")), None);
+        assert_eq!(Credentials::from_values(set("k"), set("  ")), None);
+    }
+
+    #[test]
+    fn takes_only_what_looks_like_a_last_fm_account() {
+        let key = "0123456789ABCDEF0123456789abcdef";
+        let entered = Credentials::entered(&format!(" {key}\n"), key).expect("a pasted account");
+        assert_eq!(entered.api_key, key.to_ascii_lowercase());
+        assert!(
+            Credentials::entered("not a key", key).is_err_and(|error| error.contains("API key"))
         );
         assert!(
-            Credentials::from_values(None, None)
-                .is_err_and(|error| error.contains(KEY_VAR) && error.contains(SECRET_VAR))
+            Credentials::entered(key, &key[1..])
+                .is_err_and(|error| error.contains("Shared secret"))
         );
     }
 

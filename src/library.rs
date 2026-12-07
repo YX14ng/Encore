@@ -589,7 +589,7 @@ pub fn account_view<'a>(
         }
     }
 
-    scrollable(content).height(Fill).into()
+    content.into()
 }
 
 pub(crate) fn accent_button<'a>(
