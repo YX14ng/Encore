@@ -1,0 +1,115 @@
+# Publishes Encore's Flatpak repository on GitHub Pages (https://yx14ng.github.io/Encore/) once
+# the Release workflow of a version tag has published its packages, or by hand for a version
+# already released. The Flatpak is built from the release itself: the tag's commit and the
+# vendored crates attached to it (packaging/flatpak/for-release.sh).
+#
+# As in the Release workflow, the build only reads: it has no secrets and no token. The job
+# after it, which runs nothing it built, signs the repository with the key in the
+# FLATPAK_GPG_PRIVATE_KEY secret, whose public half is packaging/flatpak/encore-flatpak.gpg. The
+# last job only deploys. Actions are pinned to commits.
+name: Flatpak repository
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "A released version to publish, such as 1.0.0"
+        required: true
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer release waits for the one before it.
+concurrency:
+  group: flatpak-repository
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # A run of Release by hand on a branch publishes nothing, so it does not count.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    env:
+      ASKED: ${{ inputs.version }}
+      TAG: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Pick the version
+        run: |
+          version="${ASKED:-${TAG#v}}"
+          case "$version" in
+            "" | *[!0-9.]*) echo "not a version: '$version'" >&2; exit 1 ;;
+          esac
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ env.VERSION }}
+          persist-credentials: false
+      - name: Fill the manifest from the release
+        run: packaging/flatpak/for-release.sh "$VERSION" > io.github.yx14ng.Encore.yml
+      - name: Build
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --disable-rofiles-fuse --install-deps-from=flathub \
+            --default-branch=stable --repo=repo --force-clean build io.github.yx14ng.Encore.yml
+          tar -cf repo.tar repo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak-repo
+          path: repo.tar
+          retention-days: 1
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak-repo
+      - name: Install the signing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak ostree
+      - name: Sign the repository
+        env:
+          KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "the FLATPAK_GPG_PRIVATE_KEY secret is not set" >&2; exit 1; }
+          home=$(mktemp -d)
+          printf '%s\n' "$KEY" | gpg --homedir "$home" --batch --import
+          tar -xf repo.tar
+          packaging/flatpak/sign.sh repo "$home"
+          rm -rf "$home"
+      - name: Lay out the site
+        run: |
+          mkdir site
+          mv repo site/repo
+          packaging/flatpak/site.sh site https://yx14ng.github.io/Encore/
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
