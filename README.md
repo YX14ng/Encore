@@ -118,7 +118,9 @@ sudo dnf install ./encore-ytm-*.x86_64.rpm
 
 ### Flatpak
 
-A Flatpak for Flathub is on its way.
+Encore is on its way to Flathub. Until then the Flatpak builds from
+[`packaging/flatpak/`](packaging/flatpak/) with `flatpak-builder`; Flathub keeps it up to date,
+so the Flatpak leaves out Encore's own update check.
 
 ### Other Linux
 
@@ -142,9 +144,15 @@ without waiting for a new Encore.
 
 <div align="center">
 
-![The now playing page with the lyrics](docs/screenshots/now-playing.png)
+![The home screen, with the lyrics beside it](docs/screenshots/home.png)
+
+![The now playing page with synced lyrics](docs/screenshots/now-playing.png)
 
 ![The full screen view with the visualizer](docs/screenshots/full-screen.png)
+
+![An artist's page](docs/screenshots/artist.png)
+
+The screenshots show made-up songs, artists and covers.
 
 </div>
 
