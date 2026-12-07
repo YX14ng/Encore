@@ -1,6 +1,7 @@
 //! Everything that talks to YouTube Music: suggestions, searching, opening albums, artists and
 //! playlists and downloading images. The audio player and its queue are in `playback`.
 
+mod ahead;
 mod playback;
 
 pub use playback::Ready;
