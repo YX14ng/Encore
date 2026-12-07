@@ -24,6 +24,10 @@ impl App {
     /// Applies one message to the state and returns the work it starts (downloads, requests),
     /// then tells the desktop's media controls what is playing.
     pub(crate) fn update(&mut self, message: Message) -> Effect {
+        // At rest no frames come, so the clock would be as old as the last one: a wheel over
+        // the lyrics would start browsing in the past and end at once. Never back, so a clock
+        // set ahead (tests move it past animations that way) stays.
+        self.window.now = self.window.now.max(std::time::Instant::now());
         let task = self.handle(message);
         self.arrange_songs();
         self.show_loading_song();

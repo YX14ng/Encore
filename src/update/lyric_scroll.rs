@@ -185,6 +185,17 @@ mod tests {
     }
 
     #[test]
+    fn the_wheel_at_rest_browses_from_the_present() {
+        // Paused, no frames move the app's clock: it is as old as the last one.
+        let mut app = app_with_lines(5);
+        app.window.now = Instant::now() - Duration::from_secs(60);
+        let _ = app.update(crate::Message::LyricsScrolled(2.0));
+        app.window.now = Instant::now();
+        app.step_lyrics_browse();
+        assert!(app.words.browse.is_some(), "the next frame keeps browsing");
+    }
+
+    #[test]
     fn scrolled_lyrics_follow_the_song_again_after_a_while() {
         let mut app = app_with_lines(5);
         app.lyrics_scrolled(2.0);
