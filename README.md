@@ -134,7 +134,9 @@ anywhere and run `encore.exe`.
 
 It needs 64-bit Windows 10 or 11. The sign-in window uses the WebView2 Runtime, which Windows 11
 and an up-to-date Windows 10 already have. Encore is not signed, so the first time SmartScreen
-may say "Windows protected your PC": choose **More info → Run anyway**.
+may say "Windows protected your PC": choose **More info → Run anyway**. Once a day, at start,
+Encore asks the yt-dlp it ships to update itself, so a change on YouTube's side is followed
+without waiting for a new Encore.
 
 ## Screenshots
 
@@ -219,6 +221,13 @@ about you goes with it). If there is, a banner offers to update: Encore download
 your system, checks its SHA-256 and installs it, asking for your password, then offers to restart.
 On Windows it runs the installer. With the `.tar.gz` or the Windows `.zip` it opens the release
 page instead. Settings → About turns the check off or runs it now.
+
+### Encore closed by itself. What happened?
+
+Encore writes what it was doing when it broke to `crash.log` in its cache folder
+(`~/.cache/encore/` on Linux, `%LOCALAPPDATA%\Encore\cache\` on Windows). Attaching it to an
+issue is the quickest way to get it fixed; it holds Encore's version, where it broke and the
+calls that led there, nothing about your account.
 
 ### How do I sign in?
 

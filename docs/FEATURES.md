@@ -166,6 +166,19 @@ Chinese, three of the largest music markets, and Italian. It follows the system'
 under Settings → Appearance, and YouTube Music is asked for its own texts in the same language.
 Arabic is translated, but the layout is not mirrored right to left.
 
+## When something goes wrong
+
+Encore keeps short records in its cache folder (`~/.cache/encore/`) so a problem can be traced
+afterwards, with times and song ids but never cookies: `playback.log` (songs asked for,
+downloaded, started and finished, and on Windows the daily `yt-dlp -U`), `session.log`
+(renewing the session, signing in again), `files.log` (a saved file that could not be read, kept
+beside itself as `<name>.bad` instead of being overwritten) and `crash.log`: when Encore panics,
+the version, the thread, where it broke and the calls that led there (`src/crash.rs`). Each
+record starts over past 256 KB, keeping the previous one as `<name>.log.old`.
+
+The files Encore saves stay readable by later versions: a test reads samples of each file as
+Encore 0.9 writes them (`tests/saved-0.9/`) and fails if a value would be lost.
+
 ## Requirements
 
 Runtime requirements: `mpv` (libmpv) and `yt-dlp` installed on the system; `ffmpeg` for skipping
