@@ -551,45 +551,69 @@ pub fn account_view<'a>(
                 content = content
                     .push(text(t!("library.sign_in_failed", error = error)).color(theme::accent()));
             }
-            let browsers = BROWSERS.iter().map(|&(browser, name)| {
-                button(text(name).size(14))
-                    .on_press(Message::Account(crate::account::Event::SignInWith(browser)))
-                    .padding([8, 18])
-                    .style(|_, status| {
-                        let mut style = theme::flat_button(status, false);
-                        style.border = border::rounded(18).color(theme::line()).width(1);
-                        style
-                    })
-                    .into()
-            });
             content = content
                 .push(note(t!("library.sign_in_window_note")))
                 .push(accent_button(
                     t!("library.sign_in"),
                     Message::Account(crate::account::Event::OpenWindow),
-                ))
-                .push(note(t!("library.browser_note")))
-                .push(Row::with_children(browsers).spacing(8))
-                .push(note(t!("library.cookies_note")))
-                .push(
-                    iced::widget::row![
-                        text_input("~/Downloads/cookies.txt", cookie_path)
-                            .on_input(|path| Message::Account(
-                                crate::account::Event::CookiePathChanged(path)
-                            ))
-                            .on_submit(Message::Account(crate::account::Event::ImportCookies))
-                            .padding([8, 12]),
-                        accent_button(
-                            t!("library.import"),
-                            Message::Account(crate::account::Event::ImportCookies)
-                        ),
-                    ]
-                    .spacing(8),
-                );
+                ));
+            content = other_sign_ins(content, cookie_path, crate::platform::in_flatpak());
         }
     }
 
     content.into()
+}
+
+/// A browser's session and a cookies.txt, after the sign-in window. A Flatpak sees neither
+/// the browsers' folders nor a typed path, so it only offers the file picker, which hands it the
+/// one file chosen.
+fn other_sign_ins<'a>(
+    content: iced::widget::Column<'a, Message>,
+    cookie_path: &'a str,
+    in_flatpak: bool,
+) -> iced::widget::Column<'a, Message> {
+    use crate::account::Event;
+    let pick = outlined_button(
+        t!("library.choose_file"),
+        Message::Account(Event::PickCookies),
+    );
+    if in_flatpak {
+        return content.push(note(t!("library.cookies_note"))).push(pick);
+    }
+    let browsers = BROWSERS.iter().map(|&(browser, name)| {
+        outlined_button(name, Message::Account(Event::SignInWith(browser)))
+    });
+    content
+        .push(note(t!("library.browser_note")))
+        .push(Row::with_children(browsers).spacing(8))
+        .push(note(t!("library.cookies_note")))
+        .push(
+            iced::widget::row![
+                text_input("~/Downloads/cookies.txt", cookie_path)
+                    .on_input(|path| Message::Account(Event::CookiePathChanged(path)))
+                    .on_submit(Message::Account(Event::ImportCookies))
+                    .padding([8, 12]),
+                pick,
+                accent_button(t!("library.import"), Message::Account(Event::ImportCookies)),
+            ]
+            .spacing(8),
+        )
+}
+
+/// A button with an outline, quieter than the accented one.
+fn outlined_button<'a>(
+    label: impl text::IntoFragment<'a>,
+    message: Message,
+) -> Element<'a, Message> {
+    button(text(label).size(14))
+        .on_press(message)
+        .padding([8, 18])
+        .style(|_, status| {
+            let mut style = theme::flat_button(status, false);
+            style.border = border::rounded(18).color(theme::line()).width(1);
+            style
+        })
+        .into()
 }
 
 pub(crate) fn accent_button<'a>(

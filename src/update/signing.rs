@@ -42,6 +42,12 @@ impl App {
                 });
             }
             Event::CookiePathChanged(path) => self.cookie_path = path,
+            Event::PickCookies => return pick_cookies(),
+            Event::CookiesPicked(None) => {}
+            Event::CookiesPicked(Some(path)) => {
+                self.cookie_path = path;
+                return self.account_event(Event::ImportCookies);
+            }
             Event::ImportCookies => {
                 let Some(client) = self.online.client() else {
                     return Effect::none();
@@ -106,5 +112,37 @@ impl App {
             Event::SignedOut => {}
         }
         Effect::none()
+    }
+}
+
+/// Asks for the cookies.txt to sign in with.
+fn pick_cookies() -> Effect {
+    let title = rust_i18n::t!("library.choose_cookies").into_owned();
+    Effect::perform(
+        async move {
+            rfd::AsyncFileDialog::new()
+                .set_title(title)
+                .add_filter("cookies.txt", &["txt"])
+                .pick_file()
+                .await
+                .map(|file| file.path().to_string_lossy().into_owned())
+        },
+        |path| Message::Account(Event::CookiesPicked(path)),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picked_cookies_file_is_used_and_a_closed_picker_changes_nothing() {
+        let mut app = App::new();
+        app.cookie_path = "typed.txt".to_string();
+        let _ = app.account_event(Event::CookiesPicked(None));
+        assert_eq!(app.cookie_path, "typed.txt");
+        let picked = "/run/user/1000/doc/1a2b/cookies.txt".to_string();
+        let _ = app.account_event(Event::CookiesPicked(Some(picked.clone())));
+        assert_eq!(app.cookie_path, picked);
     }
 }

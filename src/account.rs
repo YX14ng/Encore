@@ -33,6 +33,11 @@ pub enum Event {
     CookiePathChanged(String),
     /// Signs in with the cookies.txt file typed.
     ImportCookies,
+    /// Asks for a cookies.txt with the system's file picker, the only way a Flatpak can read
+    /// one outside its own folder.
+    PickCookies,
+    /// The cookies.txt picked, or `None` if the picker was closed: Encore signs in with it.
+    CookiesPicked(Option<String>),
     /// A sign-in finished: the library, or why not.
     SignedIn(Result<crate::library::LibraryData, String>),
     /// The saved session was tried at start.
