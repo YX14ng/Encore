@@ -1,6 +1,6 @@
 pkgbase = encore-ytm
 	pkgdesc = Desktop player for YouTube Music, with synced lyrics
-	pkgver = 0.9.7
+	pkgver = 1.0.0
 	pkgrel = 1
 	url = https://github.com/YX14ng/Encore
 	arch = x86_64
@@ -18,7 +18,7 @@ pkgbase = encore-ytm
 	conflicts = encore
 	options = !lto
 	options = !debug
-	source = Encore-0.9.7.tar.gz::https://github.com/YX14ng/Encore/archive/refs/tags/v0.9.7.tar.gz
-	sha256sums = df95c78a93a482a133be751f72a31f5c928dbb829f11cab31c423afe0000d5d1
+	source = Encore-1.0.0.tar.gz::https://github.com/YX14ng/Encore/archive/refs/tags/v1.0.0.tar.gz
+	sha256sums = e123fd4358d118a1b0607a87df7c2c9c13a58a6998625bb17b155e29aaa213a2
 
 pkgname = encore-ytm
