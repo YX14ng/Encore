@@ -125,7 +125,8 @@ async fn check() -> Result<(Release, Kind), String> {
 impl App {
     /// The check at start, unless turned off.
     pub(crate) fn check_for_update_at_start(&mut self) -> Effect {
-        // Flathub updates the Flatpak, through the software center or `flatpak update`.
+        // Encore's Flatpak repository updates the Flatpak, through the software center or
+        // `flatpak update`.
         if !self.updater.settings.check_at_start || cfg!(test) || crate::platform::in_flatpak() {
             return Effect::none();
         }
@@ -334,7 +335,7 @@ pub fn about(updater: &Updater) -> Element<'_, Message> {
     if crate::platform::in_flatpak() {
         return column![
             heading,
-            text(t!("update.from_flathub"))
+            text(t!("update.from_flatpak"))
                 .size(13)
                 .color(theme::text_secondary()),
         ]
