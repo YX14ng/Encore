@@ -204,6 +204,12 @@ fn path_with_bundled() -> Option<std::ffi::OsString> {
     std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&rest))).ok()
 }
 
+/// Whether Encore runs as a Flatpak (from Flathub), which keeps it up to date and runs it in
+/// a sandbox.
+pub fn in_flatpak() -> bool {
+    Path::new("/.flatpak-info").is_file()
+}
+
 /// Opens `url` in the default browser.
 pub fn open_url(url: &str) -> std::io::Result<()> {
     #[cfg(windows)]

@@ -125,7 +125,8 @@ async fn check() -> Result<(Release, Kind), String> {
 impl App {
     /// The check at start, unless turned off.
     pub(crate) fn check_for_update_at_start(&mut self) -> Effect {
-        if !self.updater.settings.check_at_start || cfg!(test) {
+        // Flathub updates the Flatpak, through the software center or `flatpak update`.
+        if !self.updater.settings.check_at_start || cfg!(test) || crate::platform::in_flatpak() {
             return Effect::none();
         }
         self.update_event(Event::Check { asked: false })
@@ -323,11 +324,25 @@ pub fn about(updater: &Updater) -> Element<'_, Message> {
         Phase::Failed(error) => Some(t!("update.failed", error = error).into_owned()),
     };
     let available = matches!(updater.phase, Phase::Available(..));
-    column![
+    let heading = column![
         text("Encore").size(22),
         text(t!("update.version", version = CURRENT))
             .size(13)
             .color(theme::text_secondary()),
+    ]
+    .spacing(14);
+    if crate::platform::in_flatpak() {
+        return column![
+            heading,
+            text(t!("update.from_flathub"))
+                .size(13)
+                .color(theme::text_secondary()),
+        ]
+        .spacing(14)
+        .into();
+    }
+    column![
+        heading,
         toggler(updater.settings.check_at_start)
             .label(t!("update.check_at_start"))
             .size(18)
