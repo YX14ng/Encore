@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prints the Flatpak manifest for a published release: the tag's commit and the SHA-256 of the
 # release's vendored crates (encore-<version>-vendor.tar.xz) in place of the placeholders. This is
-# the manifest that goes to Flathub (github.com/flathub/io.github.yx14ng.Encore).
+# the manifest the Flatpak repository on GitHub Pages is built from (.github/workflows/flatpak.yml).
 # Usage: packaging/flatpak/for-release.sh <version> > io.github.yx14ng.Encore.yml
 set -eu
 version=$1
