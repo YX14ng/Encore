@@ -32,27 +32,27 @@
   <screenshots>
     <screenshot type="default">
       <caption>The home screen, with the lyrics beside it</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/home.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The now playing page with synced lyrics</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/now-playing.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/now-playing.png</image>
     </screenshot>
     <screenshot>
       <caption>The full screen view with the visualizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/full-screen.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/full-screen.png</image>
     </screenshot>
     <screenshot>
       <caption>An album</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/album.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/album.png</image>
     </screenshot>
     <screenshot>
       <caption>An artist's page</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/artist.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/artist.png</image>
     </screenshot>
     <screenshot>
       <caption>Sound settings: output, quality and equalizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/sound.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/sound.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1">
@@ -71,6 +71,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="1.0.0" date="2026-12-07">
+      <description>
+        <p>Encore 1.0. Settings, the library, downloads and the Last.fm queue saved by Encore 0.9 keep working from here on, and the files Encore writes are checked against 0.9's in every build. Encore now comes as a Flatpak too. A cookies.txt can be picked with the system's file picker instead of typing its path, and inside a Flatpak the account screen offers only the ways of signing in that a Flatpak can use.</p>
+      </description>
+    </release>
     <release version="0.9.7" date="2026-12-07">
       <description>
         <p>Last.fm is set up inside Encore: the account screen opens Last.fm's page for a free API account, takes its key and secret, and goes straight on to the approval page. The account screen now scrolls as a whole, so the Last.fm part stays within reach in a small window. Flatpak builds of Encore leave updates to Flathub.</p>
