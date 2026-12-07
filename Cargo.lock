@@ -5369,7 +5369,7 @@ dependencies = [
 [[package]]
 name = "rustypipe"
 version = "0.11.4"
-source = "git+https://github.com/YX14ng/rustypipe.git?branch=encore#00a89d69035ecb1a1ee20c2f67103166c9617e5e"
+source = "git+https://github.com/YX14ng/rustypipe.git?rev=00a89d69035ecb1a1ee20c2f67103166c9617e5e#00a89d69035ecb1a1ee20c2f67103166c9617e5e"
 dependencies = [
  "data-encoding",
  "fancy-regex",
