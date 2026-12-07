@@ -52,6 +52,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.5" date="2026-12-07">
+      <description>
+        <p>The button that offers to download the missing songs of a playlist works again: it tries the songs that failed once more and keeps the ones already downloaded.</p>
+      </description>
+    </release>
     <release version="0.9.4" date="2026-11-30">
       <description>
         <p>On Linux, Encore draws its window with Vulkan alone when the GPU supports it, so OpenGL and Mesa's drivers are no longer loaded next to it: about 27 MB less memory and a faster start. Music videos come from ffmpeg in a third of the bytes and the GPU turns them into colors, which takes about a third less CPU while a video plays, and a frame is sent to the GPU only once.</p>
