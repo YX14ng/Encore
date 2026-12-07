@@ -61,6 +61,8 @@ mod queue_view;
 mod rating;
 mod renewal;
 mod romanize;
+#[cfg(test)]
+mod saved_files;
 mod scrobbler;
 mod search;
 mod session;

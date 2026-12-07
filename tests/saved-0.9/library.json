@@ -1,0 +1,14 @@
+{
+  "profile": {"name": "Someone", "handle": "@someone", "photo_url": "https://example.com/photo.jpg"},
+  "history": [{"id": "aaaaaaaaaaa", "title": "A Song", "artist": "An Artist, Another", "artists": ["An Artist", "Another"], "album": "An Album", "duration": 215, "cover_url": "https://example.com/a.jpg"}],
+  "mixes": [{"kind": "Radio", "id": "RDAMVMaaaaaaaaaaa", "title": "A Song Radio", "subtitle": "An Artist", "image_url": "https://example.com/r.jpg"}],
+  "songs": [{"id": "bbbbbbbbbbb", "title": "Another Song", "artist": "An Artist", "artists": ["An Artist"], "album": "An Album", "duration": 180, "cover_url": "https://example.com/b.jpg"}],
+  "liked": [{"id": "ccccccccccc", "title": "A Liked Song", "artist": "An Artist", "artists": ["An Artist"], "album": "An Album", "duration": 200, "cover_url": "https://example.com/c.jpg", "entry": "ABCDEF0123456789"}],
+  "albums": [{"kind": "Album", "id": "MPREb_aaaaaaaaaaa", "title": "An Album", "subtitle": "Album · An Artist", "image_url": "https://example.com/al.jpg"}],
+  "artists": [{"kind": "Artist", "id": "UCaaaaaaaaaaaaaaaaaaaaaa", "title": "An Artist", "subtitle": "1.2M subscribers", "image_url": "https://example.com/ar.jpg"}],
+  "playlists": [{"kind": "Playlist", "id": "VLPLaaaaaaaaaaaaaaaa", "title": "Favorite Songs", "subtitle": "Someone", "image_url": "https://example.com/p.jpg"}],
+  "library_artists": [{"kind": "Artist", "id": "MPLAUCaaaaaaaaaaaaaaaaaaaaaa", "title": "An Artist", "subtitle": "12 songs", "image_url": "https://example.com/ar.jpg"}],
+  "made_for_you": [{"kind": "Playlist", "id": "VLRDTMAKaaaaaaaa", "title": "My Supermix", "subtitle": "YouTube Music", "image_url": "https://example.com/m.jpg"}],
+  "podcasts": [{"kind": "Playlist", "id": "VLSE", "title": "Episodes for later", "subtitle": "", "image_url": null}],
+  "own_playlists": ["PLaaaaaaaaaaaaaaaa"]
+}
