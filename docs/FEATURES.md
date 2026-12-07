@@ -186,15 +186,12 @@ silence, the visualizer and music videos (without it songs play whole, with no b
 
 ## Last.fm
 
-Scrobbling needs a Last.fm API account (create one at
-<https://www.last.fm/api/account/create>; the callback URL can stay empty). Encore reads it from
-two environment variables and says on the account screen which one is missing:
+Scrobbling needs a Last.fm API account of your own; it is free. On the account screen, "Create an
+API account" opens <https://www.last.fm/api/account/create> (the callback URL can stay empty).
+Paste the API key and the shared secret it shows into the two fields and press "Save and connect":
+Encore opens Last.fm's approval page, and once you approve it, scrobbling starts. "Use another API
+account" forgets the account and the session.
 
-```sh
-ENCORE_LASTFM_API_KEY=...
-ENCORE_LASTFM_API_SECRET=...
-```
-
-Then press "Connect Last.fm" on the account screen and approve Encore in the browser. The session
-key and the scrobbles waiting to be sent are kept in `~/.local/share/encore/lastfm/`, readable only
-by you.
+The API account, the session key and the scrobbles waiting to be sent are kept in
+`~/.local/share/encore/lastfm/`, readable only by you. Whoever prefers the environment can set
+`ENCORE_LASTFM_API_KEY` and `ENCORE_LASTFM_API_SECRET` instead; they win over the saved account.
