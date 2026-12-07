@@ -32,18 +32,37 @@
   <screenshots>
     <screenshot type="default">
       <caption>The home screen, with the lyrics beside it</caption>
-      <image>https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/home.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
-      <caption>The now playing page</caption>
-      <image>https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/now-playing.png</image>
+      <caption>The now playing page with synced lyrics</caption>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/now-playing.png</image>
     </screenshot>
     <screenshot>
       <caption>The full screen view with the visualizer</caption>
-      <image>https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/full-screen.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/full-screen.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>An album</caption>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/album.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>An artist's page</caption>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/artist.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Sound settings: output, quality and equalizer</caption>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/main/docs/screenshots/sound.png</image>
     </screenshot>
   </screenshots>
-  <content_rating type="oars-1.1"/>
+  <content_rating type="oars-1.1">
+    <!-- Last.fm and Discord can show what is playing. -->
+    <content_attribute id="social-info">mild</content_attribute>
+  </content_rating>
+  <branding>
+    <color type="primary" scheme_preference="light">#ffc2c9</color>
+    <color type="primary" scheme_preference="dark">#7a1422</color>
+  </branding>
   <requires>
     <display_length compare="ge">768</display_length>
   </requires>
