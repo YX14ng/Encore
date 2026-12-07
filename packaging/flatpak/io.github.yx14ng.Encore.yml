@@ -1,0 +1,177 @@
+app-id: io.github.yx14ng.Encore
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: encore
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --socket=pulseaudio
+  # Song notifications, when the plugin is on.
+  - --talk-name=org.freedesktop.Notifications
+  # The media keys and the desktop's player controls (MPRIS); one name per running Encore.
+  - --own-name=org.mpris.MediaPlayer2.encore.*
+  # A downloads folder in Music, picked under Settings → Audio.
+  - --filesystem=xdg-music
+  # Discord status and "Ask to Join", with Discord installed natively or as a Flatpak.
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
+
+modules:
+  # libmpv plays the songs; Encore draws the music videos itself (with the runtime's ffmpeg),
+  # so mpv is built for sound alone.
+  - name: libass
+    config-opts:
+      - --disable-static
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - '*.la'
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz
+        sha256: 2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc
+        x-checker-data:
+          type: anitya
+          project-id: 1560
+          stable-only: true
+          url-template: https://github.com/libass/libass/releases/download/$version/libass-$version.tar.xz
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Dvulkan=disabled
+      - -Dopengl=disabled
+      - -Dd3d11=disabled
+      - -Ddemos=false
+      - -Dtests=false
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+    sources:
+      - type: git
+        url: https://github.com/haasn/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dlua=disabled
+      - -Djavascript=disabled
+      - -Dgl=disabled
+      - -Dvulkan=disabled
+      - -Dwayland=disabled
+      - -Dx11=disabled
+      - -Ddrm=disabled
+      - -Degl=disabled
+      - -Dplain-gl=disabled
+      - -Ddmabuf-wayland=disabled
+      - -Dvaapi=disabled
+      - -Dvdpau=disabled
+      - -Dcuda-hwaccel=disabled
+      - -Dlibarchive=disabled
+      - -Dlibbluray=disabled
+      - -Ddvdnav=disabled
+      - -Dcdda=disabled
+      - -Dmanpage-build=disabled
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - /share
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+        sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
+        x-checker-data:
+          type: anitya
+          project-id: 5348
+          stable-only: true
+          url-template: https://github.com/mpv-player/mpv/archive/refs/tags/v$version.tar.gz
+
+  # yt-dlp downloads the songs; it runs on the runtime's Python and solves YouTube's
+  # JavaScript challenges with deno.
+  - name: yt-dlp
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 yt-dlp /app/bin/yt-dlp
+    sources:
+      - type: file
+        url: https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp
+        sha256: e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256
+        x-checker-data:
+          type: json
+          url: https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest
+          version-query: .tag_name
+          url-query: .assets[] | select(.name=="yt-dlp") | .browser_download_url
+
+  - name: deno
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 deno /app/bin/deno
+    sources:
+      - type: archive
+        only-arches:
+          - x86_64
+        url: https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip
+        sha256: e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609
+        strip-components: 0
+        x-checker-data:
+          type: json
+          url: https://api.github.com/repos/denoland/deno/releases/latest
+          version-query: .tag_name
+          url-query: .assets[] | select(.name=="deno-x86_64-unknown-linux-gnu.zip") | .browser_download_url
+      - type: archive
+        only-arches:
+          - aarch64
+        url: https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip
+        sha256: d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905
+        strip-components: 0
+        x-checker-data:
+          type: json
+          url: https://api.github.com/repos/denoland/deno/releases/latest
+          version-query: .tag_name
+          url-query: .assets[] | select(.name=="deno-aarch64-unknown-linux-gnu.zip") | .browser_download_url
+
+  - name: encore
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/encore/cargo
+        CARGO_NET_OFFLINE: 'true'
+        # libmpv, built above; its crate links it by name.
+        LIBRARY_PATH: /app/lib
+        # The Japanese dictionary the romanized lyrics embed, from the source below instead of
+        # the network.
+        LINDERA_BUILD_DICTIONARY_CACHE_DIR: /run/build/encore/lindera
+    build-commands:
+      - cat vendor-config.toml >> .cargo/config.toml
+      - cargo build --release --locked --offline
+      - install -Dm755 target/release/encore /app/bin/encore
+      - install -Dm644 packaging/io.github.yx14ng.Encore.desktop /app/share/applications/io.github.yx14ng.Encore.desktop
+      - install -Dm644 packaging/io.github.yx14ng.Encore.metainfo.xml /app/share/metainfo/io.github.yx14ng.Encore.metainfo.xml
+      - install -Dm644 assets/app/io.github.yx14ng.Encore.svg /app/share/icons/hicolor/scalable/apps/io.github.yx14ng.Encore.svg
+      - for size in 16 24 32 48 64 128 256 512; do install -Dm644 assets/app/hicolor/${size}x${size}/io.github.yx14ng.Encore.png /app/share/icons/hicolor/${size}x${size}/apps/io.github.yx14ng.Encore.png; done
+      - install -Dm644 -t /app/share/licenses/io.github.yx14ng.Encore THIRD_PARTY.md licenses/IPADIC.txt
+    sources:
+      - type: git
+        url: https://github.com/YX14ng/Encore.git
+        tag: v@VERSION@
+        commit: '@COMMIT@'
+      # Every crate Encore builds from, packed by packaging/flatpak/vendor.sh for each release.
+      - type: archive
+        url: https://github.com/YX14ng/Encore/releases/download/v@VERSION@/encore-@VERSION@-vendor.tar.xz
+        sha256: '@VENDOR_SHA256@'
+        strip-components: 0
+      - type: file
+        url: https://Lindera.dev/mecab-ipadic-2.7.0-20250920.tar.gz
+        sha256: a7ba9f645ffe7094e56ae1c4a81d100df8fbb1e28bbe1792622e9728e162db3d
+        dest: lindera/6.2.0-fmt2
