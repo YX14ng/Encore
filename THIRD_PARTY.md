@@ -22,8 +22,9 @@ Encore is built from crates.io libraries and the `encore` branch of
 [RustyPipe](https://codeberg.org/ThetaDev/rustypipe) (GPL-3.0). Each library's license is in
 its own package; `cargo tree --format "{p} {l}"` lists them. Besides RustyPipe (GPL-3.0-only)
 and the libmpv bindings (`libmpv2`, LGPL-2.1), they are under permissive licenses (MIT,
-Apache-2.0, BSD, ISC, Zlib, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense), all of which can be
-combined with the GPL version 3.
+Apache-2.0, BSD, ISC, Zlib, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense, CDLA-Permissive-2.0,
+NCSA) or the Mozilla Public License 2.0 (`cssparser`, `cssparser-macros`, `dtoa-short`,
+`option-ext`, `selectors`), all of which can be combined with the GPL version 3.
 
 ## Programs Encore runs
 
