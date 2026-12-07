@@ -194,6 +194,15 @@ impl Offline {
         }
     }
 
+    /// Whether Download can start on `id`: it was never downloaded, or some of its songs failed
+    /// and can be tried again (the ones already on disk are kept).
+    pub fn can_download(&self, id: &str) -> bool {
+        matches!(
+            self.state(id),
+            State::NotDownloaded | State::Incomplete { .. }
+        )
+    }
+
     /// Notes that the whole song list of `id` is being fetched for a download.
     pub fn prepare(&mut self, id: &str) {
         self.preparing.insert(id.to_string());
@@ -680,5 +689,16 @@ mod tests {
         let again = offline.get("a").cloned().expect("a");
         let _ = offline.start(again);
         assert_eq!(offline.state("a"), State::Downloading { done: 0, total: 2 });
+    }
+
+    #[test]
+    fn a_download_is_asked_for_when_nothing_or_not_everything_is_downloaded() {
+        let mut offline = offline_with(vec![collection("a", &["x"]), collection("b", &["y"])]);
+        offline.missing.insert("a".to_string(), 1);
+        assert!(offline.can_download("a"), "songs are missing");
+        assert!(!offline.can_download("b"), "already downloaded");
+        assert!(offline.can_download("c"), "never downloaded");
+        offline.prepare("c");
+        assert!(!offline.can_download("c"), "already being prepared");
     }
 }

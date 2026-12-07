@@ -81,13 +81,12 @@ pub(super) fn tile_of(collection: &Collection) -> Tile {
 }
 
 impl App {
-    /// Download pressed: every page of a playlist is fetched first, so a long one downloads
-    /// whole even when only its first songs had loaded on screen.
+    /// Download pressed, or pressed again for the songs that failed: every page of a playlist
+    /// is fetched first, so a long one downloads whole even when only its first songs had
+    /// loaded on screen.
     pub(super) fn download_collection(&mut self, collection: Collection) -> Effect {
         // While the downloads move, a new one would write its list into the old folder.
-        if self.offline.state(&collection.id) != offline::State::NotDownloaded
-            || self.download_folder.moving
-        {
+        if !self.offline.can_download(&collection.id) || self.download_folder.moving {
             return Effect::none();
         }
         let Some(client) = self.online.client() else {
