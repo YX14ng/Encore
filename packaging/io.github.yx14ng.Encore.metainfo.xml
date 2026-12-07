@@ -52,6 +52,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.9.6" date="2026-12-07">
+      <description>
+        <p>Scrolling the lyrics while the music is paused no longer jumps straight back to the line being sung. When Encore breaks it writes what happened to crash.log in its cache folder, for a bug report. On Windows, the yt-dlp that comes with Encore updates itself once a day, so a change on YouTube's side does not stop songs from downloading until the next Encore.</p>
+      </description>
+    </release>
     <release version="0.9.5" date="2026-12-07">
       <description>
         <p>The button that offers to download the missing songs of a playlist works again: it tries the songs that failed once more and keeps the ones already downloaded.</p>
