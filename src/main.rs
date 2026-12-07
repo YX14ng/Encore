@@ -17,6 +17,7 @@ mod clock;
 mod collection;
 mod color;
 mod context_area;
+mod crash;
 mod discord;
 mod discord_ipc;
 mod discord_pipe;
@@ -106,6 +107,7 @@ use song::Song;
 use youtube::{Collection, SearchPage, SearchTrack, Tile};
 
 fn main() -> iced::Result {
+    crash::install();
     if std::env::args().nth(1).as_deref() == Some(sign_in_window::FLAG) {
         std::process::exit(sign_in_window::run());
     }

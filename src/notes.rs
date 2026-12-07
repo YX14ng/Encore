@@ -1,6 +1,6 @@
 //! Short records of what Encore did, kept in the cache so a problem can be traced afterwards:
 //! `playback.log` (songs asked for, downloaded, started, finished) and `session.log` (renewing
-//! the YouTube session, signing in again), `files.log` (settings files that could not be read).
+//! the YouTube session, signing in again), `files.log` (settings files that could not be read) and `crash.log` (see `crash`).
 //! They hold times, song ids and errors, never cookies.
 //! Past 256 KB a record starts over, keeping the previous one as `<name>.old`.
 
@@ -11,6 +11,13 @@ const MAX_BYTES: u64 = 256 * 1024;
 /// Adds `event` (its first line) to the record `name`, with the time. A record that cannot be
 /// written is skipped: nothing must wait on it.
 pub fn write(name: &str, event: impl AsRef<str>) {
+    let time = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
+    let line = event.as_ref().lines().next().unwrap_or_default();
+    append(name, &format!("{time} {line}\n"));
+}
+
+/// Adds `text` as it is to the record `name`, starting it over first when it grew too long.
+pub fn append(name: &str, text: &str) {
     if cfg!(test) {
         return;
     }
@@ -21,19 +28,12 @@ pub fn write(name: &str, event: impl AsRef<str>) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let time = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
-    let line = event
-        .as_ref()
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .to_string();
     if let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(&path)
     {
-        let _ = writeln!(file, "{time} {line}");
+        let _ = file.write_all(text.as_bytes());
     }
 }
 
