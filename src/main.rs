@@ -90,6 +90,7 @@ mod visualizer;
 mod volume;
 mod wants;
 mod youtube;
+mod yt_dlp_update;
 
 use std::fs;
 
@@ -443,6 +444,8 @@ impl App {
         let update = app.check_for_update_at_start();
         // Listens kept from a run without network go now, not after the next song.
         let scrobbles = app.lastfm.flush();
+        // The yt-dlp shipped on Windows gets YouTube's latest changes.
+        let yt_dlp = yt_dlp_update::at_start();
         (
             app,
             Effect::batch([
@@ -451,6 +454,7 @@ impl App {
                 downloads,
                 update,
                 scrobbles,
+                yt_dlp,
                 main_window_found(),
             ]),
         )

@@ -176,13 +176,24 @@ fn bundled_dir() -> Option<PathBuf> {
 /// Where to run `program` from: the copy shipped next to `encore.exe` on Windows, or the PATH.
 fn program_path(program: &str) -> PathBuf {
     #[cfg(windows)]
-    if let Some(bundled) = bundled_dir()
-        .map(|dir| dir.join(format!("{program}.exe")))
-        .filter(|path| path.is_file())
-    {
+    if let Some(bundled) = bundled_program(program) {
         return bundled;
     }
     PathBuf::from(program)
+}
+
+/// The copy of `program` shipped next to `encore.exe`, if there is one.
+#[cfg(windows)]
+fn bundled_program(program: &str) -> Option<PathBuf> {
+    bundled_dir()
+        .map(|dir| dir.join(format!("{program}.exe")))
+        .filter(|path| path.is_file())
+}
+
+/// Whether `program` runs from the copy shipped with Encore rather than one on the PATH.
+#[cfg(windows)]
+pub fn is_bundled(program: &str) -> bool {
+    bundled_program(program).is_some()
 }
 
 /// The PATH with Encore's folder first, so yt-dlp finds the deno and ffmpeg shipped with it.
