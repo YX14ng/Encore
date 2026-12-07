@@ -118,9 +118,17 @@ sudo dnf install ./encore-ytm-*.x86_64.rpm
 
 ### Flatpak
 
-Encore is on its way to Flathub. Until then the Flatpak builds from
-[`packaging/flatpak/`](packaging/flatpak/) with `flatpak-builder`; Flathub keeps it up to date,
-so the Flatpak leaves out Encore's own update check.
+Encore has a Flatpak repository of its own, on GitHub Pages, with everything it needs inside
+(libmpv, yt-dlp, deno and ffmpeg):
+
+```bash
+flatpak install --user https://yx14ng.github.io/Encore/encore.flatpakref
+```
+
+This adds the repository too, so your software center or `flatpak update` brings each new
+version, and the Flatpak leaves out Encore's own update check. The GNOME runtime it runs on comes
+from Flathub. In the Flatpak you sign in with the sign-in window or a cookies.txt; reading the
+session of a browser needs access the sandbox does not give.
 
 ### Other Linux
 
