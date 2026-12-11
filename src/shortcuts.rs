@@ -1,14 +1,18 @@
-//! The player's keyboard shortcuts: ↑ and ↓ turn the volume by the mouse wheel's step, ← and →
-//! go back or forward five seconds, Space plays or pauses, Ctrl+→ and Ctrl+← go to the next or
-//! previous song, M mutes, F11 goes full screen, Ctrl+F and / go to the search box, and Tab and
-//! Shift+Tab move between text fields. Keys a text field takes (← and → or letters while typing
-//! a search) never reach them, and while search suggestions show, ↑ and ↓ go through those
-//! instead. ↑ and ↓ leave the volume alone while a text field has the focus.
+//! The player's shortcuts. On the keyboard: ↑ and ↓ turn the volume by the mouse wheel's step,
+//! ← and → go back or forward five seconds, Space plays or pauses, Ctrl+→ and Ctrl+← go to the
+//! next or previous song, M mutes, F11 goes full screen, Ctrl+F and / go to the search box, Tab
+//! and Shift+Tab move between text fields, and Alt+← and Alt+→ go back and forward through the
+//! screens. Keys a text field takes (← and → or letters while typing a search) never reach
+//! them, and while search suggestions show, ↑ and ↓ go through those instead. ↑ and ↓ leave the
+//! volume alone while a text field has the focus.
+//!
+//! On the mouse: the side buttons go back and forward through the screens, as in a browser.
 
 use crate::effect::{Effect, Focus};
 use iced::keyboard::{self, Key, Modifiers, key::Named};
+use iced::mouse;
 
-use crate::{App, Message, volume};
+use crate::{App, Message, playlists, volume};
 
 /// How far ← and → jump.
 const SEEK_SECONDS: f32 = 5.0;
@@ -17,8 +21,9 @@ const SEEK_SECONDS: f32 = 5.0;
 pub enum Shortcut {
     VolumeUp,
     VolumeDown,
-    Back,
-    Forward,
+    /// Five seconds back in the song.
+    SeekBack,
+    SeekForward,
     PlayPause,
     /// ↑ or ↓ with no text field focused: turns the volume this many notches.
     Volume(i32),
@@ -29,6 +34,10 @@ pub enum Shortcut {
     FocusSearch,
     FocusNext,
     FocusPrevious,
+    /// Back as in a browser: closes what covers the screens, else shows the screen before.
+    GoBack,
+    /// Forward to the screen Back left.
+    GoForward,
 }
 
 /// The shortcut of a key press, if it is one.
@@ -42,6 +51,8 @@ pub fn from_key(event: keyboard::Event) -> Option<Message> {
         with_ctrl(&key)?
     } else if modifiers == Modifiers::SHIFT {
         with_shift(&key)?
+    } else if modifiers == Modifiers::ALT {
+        with_alt(&key)?
     } else {
         return None;
     };
@@ -52,8 +63,8 @@ fn plain(key: &Key) -> Option<Shortcut> {
     let shortcut = match key.as_ref() {
         Key::Named(Named::ArrowUp) => Shortcut::VolumeUp,
         Key::Named(Named::ArrowDown) => Shortcut::VolumeDown,
-        Key::Named(Named::ArrowLeft) => Shortcut::Back,
-        Key::Named(Named::ArrowRight) => Shortcut::Forward,
+        Key::Named(Named::ArrowLeft) => Shortcut::SeekBack,
+        Key::Named(Named::ArrowRight) => Shortcut::SeekForward,
         Key::Named(Named::Space) => Shortcut::PlayPause,
         Key::Named(Named::F11) => Shortcut::FullScreen,
         Key::Named(Named::Tab) => Shortcut::FocusNext,
@@ -83,6 +94,33 @@ fn with_shift(key: &Key) -> Option<Shortcut> {
     }
 }
 
+/// Alt+← and Alt+→, a browser's keys for its Back and Forward.
+fn with_alt(key: &Key) -> Option<Shortcut> {
+    match key.as_ref() {
+        Key::Named(Named::ArrowLeft) => Some(Shortcut::GoBack),
+        Key::Named(Named::ArrowRight) => Some(Shortcut::GoForward),
+        _ => None,
+    }
+}
+
+/// The shortcut of a mouse button press, if it is one: the side buttons, wherever the pointer
+/// is and whatever is under it (no widget uses them).
+pub fn from_mouse(
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: iced::window::Id,
+) -> Option<Message> {
+    let iced::Event::Mouse(mouse::Event::ButtonPressed(button)) = event else {
+        return None;
+    };
+    let shortcut = match button {
+        mouse::Button::Back => Shortcut::GoBack,
+        mouse::Button::Forward => Shortcut::GoForward,
+        _ => return None,
+    };
+    Some(Message::Shortcut(shortcut))
+}
+
 impl App {
     pub(crate) fn shortcut(&mut self, shortcut: Shortcut) -> Effect {
         match shortcut {
@@ -91,8 +129,8 @@ impl App {
             Shortcut::VolumeUp => return volume_unless_typing(1),
             Shortcut::VolumeDown => return volume_unless_typing(-1),
             Shortcut::Volume(notches) => self.step_volume(notches),
-            Shortcut::Back => self.jump(-SEEK_SECONDS),
-            Shortcut::Forward => self.jump(SEEK_SECONDS),
+            Shortcut::SeekBack => self.jump(-SEEK_SECONDS),
+            Shortcut::SeekForward => self.jump(SEEK_SECONDS),
             Shortcut::PlayPause => return self.handle(Message::TogglePlay),
             Shortcut::Next => return self.handle(Message::Next),
             Shortcut::Previous => return self.handle(Message::Previous),
@@ -105,8 +143,36 @@ impl App {
             }
             Shortcut::FocusNext => return Effect::Focus(Focus::Next),
             Shortcut::FocusPrevious => return Effect::Focus(Focus::Previous),
+            Shortcut::GoBack => return self.back_like_a_browser(),
+            Shortcut::GoForward => return self.forward_like_a_browser(),
         }
         Effect::none()
+    }
+
+    /// Closes what covers the screens (a song's menu, a playlist dialog, the full screen view,
+    /// the now playing page), one at a time; with the screens in sight, shows the one before.
+    /// The mini player has no screens to go through.
+    fn back_like_a_browser(&mut self) -> Effect {
+        if self.window.mini.is_some() {
+            return Effect::none();
+        }
+        if self.song_menu.is_none() && self.dialog.is_some() {
+            return self.handle(Message::Playlist(playlists::Event::Close));
+        }
+        match self.wants().escape {
+            Some(close) => self.handle(close),
+            None => self.go_back(),
+        }
+    }
+
+    /// Shows the screen Back left, while the screens are in sight.
+    fn forward_like_a_browser(&mut self) -> Effect {
+        let covered =
+            self.window.mini.is_some() || self.dialog.is_some() || self.wants().escape.is_some();
+        if covered {
+            return Effect::none();
+        }
+        self.go_forward()
     }
 
     /// Turns the volume `notches` steps of the wheel's step, unmuting it.
@@ -170,7 +236,7 @@ mod tests {
         ));
         assert!(matches!(
             from_key(press(Key::Named(Named::ArrowLeft), plain)),
-            Some(Message::Shortcut(Shortcut::Back))
+            Some(Message::Shortcut(Shortcut::SeekBack))
         ));
         assert!(matches!(
             from_key(press(Key::Named(Named::Space), plain)),
@@ -221,6 +287,107 @@ mod tests {
     }
 
     #[test]
+    fn the_side_buttons_and_alt_arrows_go_through_the_screens() {
+        let from_button = |button| {
+            let event = iced::Event::Mouse(mouse::Event::ButtonPressed(button));
+            let window = iced::window::Id::unique();
+            match from_mouse(event, iced::event::Status::Captured, window) {
+                Some(Message::Shortcut(shortcut)) => Some(shortcut),
+                _ => None,
+            }
+        };
+        assert_eq!(from_button(mouse::Button::Back), Some(Shortcut::GoBack));
+        assert_eq!(
+            from_button(mouse::Button::Forward),
+            Some(Shortcut::GoForward)
+        );
+        assert_eq!(from_button(mouse::Button::Left), None);
+        assert_eq!(from_button(mouse::Button::Middle), None);
+
+        let from_alt = |key| match from_key(press(Key::Named(key), Modifiers::ALT)) {
+            Some(Message::Shortcut(shortcut)) => Some(shortcut),
+            _ => None,
+        };
+        assert_eq!(from_alt(Named::ArrowLeft), Some(Shortcut::GoBack));
+        assert_eq!(from_alt(Named::ArrowRight), Some(Shortcut::GoForward));
+        assert_eq!(from_alt(Named::ArrowUp), None);
+    }
+
+    #[test]
+    fn back_and_forward_go_through_the_screens_as_in_a_browser() {
+        use crate::Screen;
+        use crate::library::Shelf;
+
+        let mut app = App::new();
+        app.go_to(Screen::Explore);
+        app.go_to(Screen::Library(Shelf::Albums));
+
+        let _ = app.shortcut(Shortcut::GoBack);
+        assert_eq!(app.screen, Screen::Explore);
+        let _ = app.shortcut(Shortcut::GoBack);
+        assert_eq!(app.screen, Screen::Home);
+        // Nowhere further back: it stays.
+        let _ = app.shortcut(Shortcut::GoBack);
+        assert_eq!(app.screen, Screen::Home);
+
+        let _ = app.shortcut(Shortcut::GoForward);
+        assert_eq!(app.screen, Screen::Explore);
+        let _ = app.shortcut(Shortcut::GoForward);
+        assert_eq!(app.screen, Screen::Library(Shelf::Albums));
+        // Nowhere further forward either.
+        let _ = app.shortcut(Shortcut::GoForward);
+        assert_eq!(app.screen, Screen::Library(Shelf::Albums));
+    }
+
+    #[test]
+    fn back_closes_what_covers_the_screens_before_it_leaves_one() {
+        use crate::Screen;
+
+        let mut app = App::new();
+        app.go_to(Screen::Explore);
+        let _ = app.handle(Message::NowPlaying(crate::now_playing::Event::Toggle));
+        assert!(app.page.is_some());
+
+        // Forward waits while the page covers the screens; Back closes the page.
+        let _ = app.shortcut(Shortcut::GoBack);
+        assert!(app.page.is_none());
+        assert_eq!(app.screen, Screen::Explore);
+
+        let _ = app.handle(Message::ToggleImmersive);
+        assert!(app.immersive);
+        let _ = app.shortcut(Shortcut::GoBack);
+        assert!(!app.immersive);
+        assert_eq!(app.screen, Screen::Explore);
+
+        // With the screens in sight again, Back leaves the screen, and Forward returns to it.
+        let _ = app.shortcut(Shortcut::GoBack);
+        assert_eq!(app.screen, Screen::Home);
+        let _ = app.handle(Message::ToggleImmersive);
+        let _ = app.shortcut(Shortcut::GoForward);
+        assert_eq!(
+            app.screen,
+            Screen::Home,
+            "Forward waits under the full screen view"
+        );
+        let _ = app.handle(Message::ExitImmersive);
+        let _ = app.shortcut(Shortcut::GoForward);
+        assert_eq!(app.screen, Screen::Explore);
+
+        // A dialog closes first, and the screen under it stays.
+        let _ = app.playlist_event(playlists::Event::OpenNew);
+        assert!(app.dialog.is_some());
+        let _ = app.shortcut(Shortcut::GoForward);
+        let _ = app.shortcut(Shortcut::GoBack);
+        assert!(app.dialog.is_none());
+        assert_eq!(app.screen, Screen::Explore);
+
+        // The mini player has no screens.
+        app.window.mini = Some(crate::geometry::Size::new(1280.0, 800.0));
+        let _ = app.shortcut(Shortcut::GoBack);
+        assert_eq!(app.screen, Screen::Explore);
+    }
+
+    #[test]
     fn ctrl_f_shows_the_sidebar_and_puts_the_focus_in_the_search_box() {
         let mut app = App::new();
         app.show_sidebar = false;
@@ -245,13 +412,13 @@ mod tests {
         // Tests start on a sample song, which keeps its time on the clock.
         app.playback.elapsed = 20;
         app.playback.duration = 200;
-        let _ = app.shortcut(Shortcut::Forward);
+        let _ = app.shortcut(Shortcut::SeekForward);
         assert_eq!(app.playback.elapsed, 25);
         app.playback.elapsed = 3;
-        let _ = app.shortcut(Shortcut::Back);
+        let _ = app.shortcut(Shortcut::SeekBack);
         assert_eq!(app.playback.elapsed, 0, "never before the start");
         app.playback.elapsed = 197;
-        let _ = app.shortcut(Shortcut::Forward);
+        let _ = app.shortcut(Shortcut::SeekForward);
         assert_eq!(app.playback.elapsed, 199, "never past the end");
     }
 

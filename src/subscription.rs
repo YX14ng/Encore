@@ -9,7 +9,7 @@ use crate::{App, Message, discord, media_keys, together};
 impl App {
     /// The timers and listeners `wants` asks for, as iced subscriptions: the clock while
     /// playing, animation frames while something moves, window resizes, the keyboard, the
-    /// media keys, Discord and Listen Together.
+    /// mouse's side buttons, the media keys, Discord and Listen Together.
     pub(crate) fn subscription(&self) -> Subscription<Message> {
         let wants = self.wants();
         let escape = if wants.escape.is_some() {
@@ -46,6 +46,7 @@ impl App {
             window::resize_events().map(|(_id, size)| Message::WindowResized(size.into())),
             escape,
             iced::keyboard::listen().filter_map(crate::shortcuts::from_key),
+            iced::event::listen_with(crate::shortcuts::from_mouse),
             Subscription::run(media_keys::events),
             Subscription::run(discord::events),
             together.map(Message::Together),
