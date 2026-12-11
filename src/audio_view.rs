@@ -2,11 +2,8 @@
 //! the downloads folder, equalizer with presets, compressor, volume normalization, silence
 //! skipping, playback speed and crossfade. Opened with the equalizer button in the player bar.
 
-use iced::font::Weight;
-use iced::widget::{
-    Column, Row, button, column, container, row, slider, text, toggler, vertical_slider,
-};
-use iced::{Center, Element, Fill, Font, border};
+use iced::widget::{Column, Row, button, column, row, slider, text, toggler, vertical_slider};
+use iced::{Center, Element, Fill, border};
 
 use rust_i18n::t;
 
@@ -92,7 +89,7 @@ fn equalizer(settings: &AudioSettings) -> Element<'_, Message> {
         Some(t!("audio.equalizer_off_note"))
     };
     column![switch, presets, bands]
-        .push(dimmed.map(note))
+        .push(dimmed.map(|why| theme::note(why).size(13)))
         .spacing(14)
         .into()
 }
@@ -122,7 +119,7 @@ fn output<'a>(settings: &'a AudioSettings, devices: &'a [Device]) -> Element<'a,
         ));
     }
     column![
-        heading(t!("audio.sound_output"), 16.0),
+        theme::heading(t!("audio.sound_output"), 16.0),
         list.spacing(2).width(460)
     ]
     .spacing(10)
@@ -158,9 +155,9 @@ fn volume_step(settings: &AudioSettings) -> Element<'_, Message> {
     .spacing(8)
     .wrap();
     column![
-        heading(t!("audio.volume_step"), 16.0),
+        theme::heading(t!("audio.volume_step"), 16.0),
         choices,
-        note(t!("audio.volume_step_note")),
+        theme::note(t!("audio.volume_step_note")).size(13),
     ]
     .spacing(10)
     .into()
@@ -182,11 +179,11 @@ fn quality(settings: &AudioSettings) -> Element<'_, Message> {
         Quality::High => t!("audio.quality_high_note"),
     };
     column![
-        heading(t!("audio.quality"), 16.0),
+        theme::heading(t!("audio.quality"), 16.0),
         choices,
-        note(explanation),
-        note(t!("audio.quality_session_note")),
-        note(t!("audio.quality_next_song")),
+        theme::note(explanation).size(13),
+        theme::note(t!("audio.quality_session_note")).size(13),
+        theme::note(t!("audio.quality_next_song")).size(13),
     ]
     .spacing(10)
     .into()
@@ -209,12 +206,12 @@ fn download_folder<'a>(settings: &AudioSettings, folder: &'a FolderStatus) -> El
         ));
     }
     let status = if folder.moving {
-        note(t!("audio.download_folder_moving"))
+        theme::note(t!("audio.download_folder_moving")).size(13)
     } else {
-        note(t!("audio.download_folder_note"))
+        theme::note(t!("audio.download_folder_note")).size(13)
     };
     column![
-        heading(t!("audio.download_folder"), 16.0),
+        theme::heading(t!("audio.download_folder"), 16.0),
         text(path).size(13)
     ]
     .push((!folder.moving).then_some(buttons))
@@ -240,9 +237,9 @@ fn compressor(settings: &AudioSettings) -> Element<'_, Message> {
     .spacing(8)
     .wrap();
     column![
-        heading(t!("audio.compressor"), 16.0),
+        theme::heading(t!("audio.compressor"), 16.0),
         strengths,
-        note(t!("audio.compressor_note")),
+        theme::note(t!("audio.compressor_note")).size(13),
     ]
     .spacing(10)
     .into()
@@ -254,7 +251,7 @@ fn silence(settings: &AudioSettings) -> Element<'_, Message> {
             .label(t!("audio.skip_silence"))
             .on_toggle(|on| change(AudioChange::SkipSilence(on)))
             .style(theme::switch),
-        note(t!("audio.skip_silence_note")),
+        theme::note(t!("audio.skip_silence_note")).size(13),
     ]
     .spacing(8)
     .into()
@@ -266,7 +263,7 @@ fn normalization(settings: &AudioSettings) -> Element<'_, Message> {
             .label(t!("audio.normalize"))
             .on_toggle(|on| change(AudioChange::Normalize(on)))
             .style(theme::switch),
-        note(t!("audio.normalize_note")),
+        theme::note(t!("audio.normalize_note")).size(13),
     ]
     .spacing(8)
     .into()
@@ -284,7 +281,7 @@ fn speed(settings: &AudioSettings) -> Element<'_, Message> {
     .style(|_, status| theme::thin_slider(status, theme::accent()));
 
     column![
-        heading(t!("audio.speed"), 16.0),
+        theme::heading(t!("audio.speed"), 16.0),
         row![control, text(format!("{:.2}\u{d7}", settings.speed))]
             .spacing(14)
             .align_y(Center),
@@ -314,9 +311,9 @@ fn crossfade(settings: &AudioSettings) -> Element<'_, Message> {
     };
 
     column![
-        heading(t!("audio.crossfade"), 16.0),
+        theme::heading(t!("audio.crossfade"), 16.0),
         row![control, text(label)].spacing(14).align_y(Center),
-        note(t!("audio.crossfade_note")),
+        theme::note(t!("audio.crossfade_note")).size(13),
     ]
     .spacing(10)
     .into()
@@ -335,22 +332,8 @@ fn frequency_label(hertz: u32) -> String {
     }
 }
 
-fn heading<'a>(label: impl text::IntoFragment<'a>, size: f32) -> Element<'a, Message> {
-    text(label)
-        .size(size)
-        .font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        })
-        .into()
-}
-
 fn small<'a>(label: String) -> Element<'a, Message> {
     text(label).size(11).color(theme::text_secondary()).into()
-}
-
-fn note<'a>(message: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    container(text(message).size(13).color(theme::text_secondary())).into()
 }
 
 #[cfg(test)]

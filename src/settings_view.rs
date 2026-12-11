@@ -2,7 +2,6 @@
 //! tab (language, themes, accent color, custom theme files) lives here, the audio tab in `audio_view.rs`
 //! and the plugins tab in `plugins.rs`.
 
-use iced::font::Weight;
 use iced::widget::{Row, button, column, container, row, scrollable, space, text};
 use iced::{Center, Color, Element, Fill, Font, border};
 
@@ -35,7 +34,7 @@ pub fn view(tab: Tab, content: Element<'_, Message>) -> Element<'_, Message> {
     }))
     .spacing(8);
     scrollable(
-        column![heading(t!("settings.title"), 26.0), tabs, content]
+        column![theme::heading(t!("settings.title"), 26.0), tabs, content]
             .spacing(24)
             .padding([28, 32])
             .max_width(820),
@@ -85,10 +84,10 @@ pub fn appearance<'a>(
     };
 
     let mut custom = column![
-        note(t!(
+        theme::note(t!(
             "settings.custom_themes_note",
             folder = themes_dir().display()
-        )),
+        )).size(13),
         container(
             text(
                 r##"{ "name": "Rosé", "accent": "#eb6f92", "center": "#191724", "text": "#e0def4" }"##
@@ -114,19 +113,19 @@ pub fn appearance<'a>(
     }
 
     column![
-        heading(t!("settings.language"), 16.0),
+        theme::heading(t!("settings.language"), 16.0),
         languages(language),
-        note(t!("settings.language_note")),
-        heading(t!("settings.theme"), 16.0),
+        theme::note(t!("settings.language_note")).size(13),
+        theme::heading(t!("settings.theme"), 16.0),
         cards,
-        heading(t!("settings.accent"), 16.0),
+        theme::heading(t!("settings.accent"), 16.0),
         Row::with_children(accents)
             .spacing(8)
             .align_y(Center)
             .wrap(),
     ]
-    .push(accent_note.map(note))
-    .push(heading(t!("settings.custom_themes"), 16.0))
+    .push(accent_note.map(|why| theme::note(why).size(13)))
+    .push(theme::heading(t!("settings.custom_themes"), 16.0))
     .push(custom)
     .spacing(14)
     .into()
@@ -227,18 +226,4 @@ fn swatch(color: Color, selected: bool, message: Message) -> Element<'static, Me
             ..button::Style::default()
         })
         .into()
-}
-
-fn heading<'a>(label: impl text::IntoFragment<'a>, size: f32) -> Element<'a, Message> {
-    text(label)
-        .size(size)
-        .font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        })
-        .into()
-}
-
-fn note<'a>(message: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(message).size(13).color(theme::text_secondary()).into()
 }

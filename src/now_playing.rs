@@ -7,9 +7,8 @@ use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 use crate::effect::Effect;
-use iced::font::Weight;
 use iced::widget::{Space, button, column, container, image, row, space, stack, text};
-use iced::{Center, Color, ContentFit, Element, Fill, Font, border};
+use iced::{Center, Color, ContentFit, Element, Fill, border};
 
 use rust_i18n::t;
 
@@ -196,10 +195,7 @@ impl App {
             .then(|| self.video.note())
             .flatten()
             .map(|note| text(note).size(14).color(theme::text_secondary()));
-        let title = text(&self.now_playing.title).size(24).font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        });
+        let title = text(&self.now_playing.title).size(24).font(theme::BOLD);
         let artist = artist_links::byline(&self.now_playing, 15.0, theme::text_secondary());
         container(
             column![cover, title, artist]

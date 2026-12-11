@@ -2,10 +2,9 @@
 //! singles, playlists that feature the artist, similar artists and what YouTube Music says
 //! about them.
 
-use iced::font::Weight;
 use iced::gradient::Linear;
 use iced::widget::{Column, button, column, container, image, row, scrollable, space, stack, text};
-use iced::{Center, ContentFit, Degrees, Element, Fill, Font};
+use iced::{Center, ContentFit, Degrees, Element, Fill};
 use rust_i18n::t;
 use rustypipe::model::{AlbumType, MusicArtist};
 
@@ -141,7 +140,7 @@ fn banner<'a>(
         text(t!("collection.kind_artist"))
             .size(11)
             .color(theme::text_secondary()),
-        text(&collection.title).size(44).font(bold()),
+        text(&collection.title).size(44).font(theme::BOLD),
     ]
     .push((!collection.subtitle.is_empty()).then(|| {
         text(&collection.subtitle)
@@ -218,7 +217,7 @@ pub(crate) fn section<'a>(
     see_all: Option<Tile>,
     body: Element<'a, Message>,
 ) -> Element<'a, Message> {
-    let header = row![text(title).size(20).font(bold()), space::horizontal()]
+    let header = row![text(title).size(20).font(theme::BOLD), space::horizontal()]
         .push(see_all.map(|tile| {
             button(
                 text(t!("artist.see_all"))
@@ -236,13 +235,6 @@ pub(crate) fn section<'a>(
         .spacing(12)
         .padding([14, 32])
         .into()
-}
-
-fn bold() -> Font {
-    Font {
-        weight: Weight::Bold,
-        ..theme::INTER
-    }
 }
 
 #[cfg(test)]

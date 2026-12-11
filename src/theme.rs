@@ -5,6 +5,11 @@ use iced::{Background, Color, Font, Theme, border};
 
 /// The app's typeface, bundled in `assets/fonts/`.
 pub const INTER: Font = Font::with_name("Inter");
+/// Inter in bold, for headings and titles.
+pub const BOLD: Font = Font {
+    weight: iced::font::Weight::Bold,
+    ..INTER
+};
 
 pub use crate::palette::palette;
 
@@ -195,6 +200,16 @@ pub fn side_scrollbar() -> scrollable::Direction {
             .scroller_width(4)
             .spacing(4),
     )
+}
+
+/// A bold heading of `size`.
+pub fn heading<'a>(label: impl text::IntoFragment<'a>, size: f32) -> iced::widget::Text<'a> {
+    text(label).size(size).font(BOLD)
+}
+
+/// A quiet line of explanation, in the secondary color.
+pub fn note<'a>(message: impl text::IntoFragment<'a>) -> iced::widget::Text<'a> {
+    text(message).color(text_secondary())
 }
 
 #[cfg(test)]

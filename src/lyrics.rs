@@ -1,13 +1,12 @@
 //! Lyrics: parsing LRC files and drawing the panel on the right (and its larger version in the
 //! immersive view). Fetching them lives in `lyrics_source.rs`.
 
-use iced::font::Weight;
 use iced::gradient::Linear;
 
 use crate::geometry::Scroll;
 use crate::glide::Glide;
 use iced::widget::{Column, button, column, container, mouse_area, scrollable, space, stack, text};
-use iced::{Color, Degrees, Element, Fill, Font, mouse};
+use iced::{Color, Degrees, Element, Fill, mouse};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
@@ -252,10 +251,10 @@ pub fn view<'a>(
             .height(Fill)
             .into()
         }
-        Lyrics::Idle => note(t!("lyrics.nothing_playing")),
-        Lyrics::Loading => note(t!("lyrics.looking")),
-        Lyrics::Instrumental => note(t!("lyrics.instrumental")),
-        Lyrics::Missing | Lyrics::Synced(_) => note(t!("lyrics.missing")),
+        Lyrics::Idle => placeholder(t!("lyrics.nothing_playing")),
+        Lyrics::Loading => placeholder(t!("lyrics.looking")),
+        Lyrics::Instrumental => placeholder(t!("lyrics.instrumental")),
+        Lyrics::Missing | Lyrics::Synced(_) => placeholder(t!("lyrics.missing")),
     };
 
     let fade_into = style.fade.then(theme::lyrics_bg);
@@ -282,12 +281,6 @@ pub fn view<'a>(
     }
 }
 
-fn note<'a>(message: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    container(text(message).color(theme::text_secondary()))
-        .padding([48, 26])
-        .into()
-}
-
 /// A band that goes from `color` to transparent, pointing at `direction`.
 fn fade(direction: Degrees, color: Color) -> Element<'static, Message> {
     container(space())
@@ -310,10 +303,7 @@ fn lyric(line: &str, is_current: bool, style: Style) -> Element<'_, Message> {
     };
     // Every line in bold, the others dimmed, like Cider. Semibold is avoided: the system's
     // Chinese and Japanese fonts have no such weight, and the fallback spaces the glyphs apart.
-    let font = Font {
-        weight: Weight::Bold,
-        ..theme::INTER
-    };
+    let font = theme::BOLD;
 
     text(line)
         .size(if is_current {
@@ -334,6 +324,11 @@ fn romanization(line: &str, is_current: bool, style: Style) -> Element<'_, Messa
         theme::text_primary().scale_alpha(0.22)
     };
     text(line).size(style.other_size * 0.6).color(color).into()
+}
+
+/// What the panel says when there are no lines to show.
+fn placeholder<'a>(message: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+    container(theme::note(message)).padding([48, 26]).into()
 }
 
 #[cfg(test)]

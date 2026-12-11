@@ -3,9 +3,8 @@
 
 use std::collections::HashMap;
 
-use iced::font::Weight;
 use iced::widget::{Column, Row, button, column, container, image, row, scrollable, space, text};
-use iced::{Center, Element, Fill, Font, border};
+use iced::{Center, Element, Fill, border};
 use rust_i18n::t;
 
 use crate::youtube::{Collection, SearchPage, SearchTrack, Tile, TileKind, TopResult};
@@ -75,19 +74,19 @@ pub fn view(results: Results<'_>) -> Element<'_, Message> {
     let page = results.page;
 
     let mut content = column![
-        heading(t!("search.results_for", query = results.query)),
+        theme::heading(t!("search.results_for", query = results.query), 26.0),
         chips(results.filter),
     ]
     .spacing(18)
     .padding([28, 32]);
 
     if let Some(error) = results.error {
-        content = content.push(note(t!("search.play_failed", error = error)));
+        content = content.push(theme::note(t!("search.play_failed", error = error)));
     }
 
     match results.status {
         Status::Idle => {}
-        Status::Loading => content = content.push(note(t!("search.searching"))),
+        Status::Loading => content = content.push(theme::note(t!("search.searching"))),
         Status::Failed(error) => {
             content = content.push(crate::failed::view(
                 t!("search.failed", error = error),
@@ -119,7 +118,7 @@ fn all_sections<'a>(
         && page.albums.is_empty()
         && page.artists.is_empty()
     {
-        return content.push(note(t!("search.nothing_found")));
+        return content.push(theme::note(t!("search.nothing_found")));
     }
     if let Some(top) = &page.top {
         content = content.push(section(
@@ -174,7 +173,7 @@ fn section<'a>(
     show_all: Option<Filter>,
     body: Element<'a, Message>,
 ) -> Element<'a, Message> {
-    let header = row![text(title).size(20).font(bold()), space::horizontal()]
+    let header = row![text(title).size(20).font(theme::BOLD), space::horizontal()]
         .push(show_all.map(|filter| {
             button(
                 text(t!("search.show_all"))
@@ -224,7 +223,7 @@ fn top_card<'a>(top: &'a TopResult, shared: Shared<'a>) -> Element<'a, Message> 
     });
 
     let details = column![
-        text(title).size(26).font(bold()),
+        text(title).size(26).font(theme::BOLD),
         text(subtitle).size(13).color(theme::text_secondary()),
         space().height(8),
         play,
@@ -439,7 +438,7 @@ pub fn shelf<'a>(tiles: &'a [Tile], shared: Shared<'a>) -> Element<'a, Message> 
 /// Cards in rows that wrap.
 pub fn card_grid<'a>(tiles: &'a [Tile], shared: Shared<'a>) -> Element<'a, Message> {
     if tiles.is_empty() {
-        return note(t!("search.nothing_found"));
+        return theme::note(t!("search.nothing_found")).into();
     }
     wrapping(tiles.iter().map(|tile| card(tile, shared)))
 }
@@ -497,7 +496,7 @@ fn card_parts<'a>(
 /// Downloaded collections as cards that open without a connection.
 pub fn offline_grid<'a>(collections: &'a [Collection], shared: Shared<'a>) -> Element<'a, Message> {
     if collections.is_empty() {
-        return note(t!("search.nothing_downloaded"));
+        return theme::note(t!("search.nothing_downloaded")).into();
     }
     wrapping(collections.iter().map(|collection| {
         card_parts(
@@ -552,21 +551,6 @@ pub fn cover_picture<'a>(
             .border_radius(5.0)
             .into(),
         None => picture(url, size, round, shared),
-    }
-}
-
-fn heading<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(label).size(26).font(bold()).into()
-}
-
-fn note<'a>(message: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(message).color(theme::text_secondary()).into()
-}
-
-fn bold() -> Font {
-    Font {
-        weight: Weight::Bold,
-        ..theme::INTER
     }
 }
 

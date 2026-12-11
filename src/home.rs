@@ -2,10 +2,9 @@
 
 use std::borrow::Cow;
 
-use iced::font::Weight;
 use iced::gradient::Linear;
 use iced::widget::{Column, Row, column, container, image, row, scrollable, space, stack, text};
-use iced::{ContentFit, Degrees, Element, Fill, Font};
+use iced::{ContentFit, Degrees, Element, Fill};
 use rust_i18n::t;
 
 use crate::mock::{self, Card};
@@ -73,11 +72,11 @@ pub fn view<'a>(
     let columns = recent_columns(width);
     let content = match sections {
         Sections::SignedOut { checking: true } => {
-            content.push(container(crate::library::note(t!("library.loading"))).padding([12, 32]))
+            content.push(container(crate::theme::note(t!("library.loading"))).padding([12, 32]))
         }
         Sections::SignedOut { checking: false } => content.push(
             column![
-                crate::library::note(t!("library.signed_out")),
+                crate::theme::note(t!("library.signed_out")),
                 crate::buttons::accent(
                     t!("library.sign_in"),
                     Message::Account(crate::account::Event::Open)
@@ -177,7 +176,7 @@ fn hero(
         container::background(gradient)
     });
 
-    let greeting = container(text(greeting(hour)).size(40).font(bold()))
+    let greeting = container(text(greeting(hour)).size(40).font(theme::BOLD))
         .width(Fill)
         .height(height)
         .align_bottom(height)
@@ -190,7 +189,7 @@ fn section<'a>(
     title: impl text::IntoFragment<'a>,
     body: Element<'a, Message>,
 ) -> Element<'a, Message> {
-    column![text(title).size(18).font(bold()), body]
+    column![text(title).size(18).font(theme::BOLD), body]
         .spacing(12)
         .padding([12, 32])
         .into()
@@ -259,13 +258,6 @@ fn cover(card: &Card, size: f32) -> Element<'_, Message> {
         .height(size)
         .border_radius(5)
         .into()
-}
-
-fn bold() -> Font {
-    Font {
-        weight: Weight::Bold,
-        ..theme::INTER
-    }
 }
 
 #[cfg(test)]

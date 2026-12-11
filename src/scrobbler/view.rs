@@ -1,34 +1,30 @@
 //! The Last.fm part of the account screen: the API account fields when there is none yet, then
 //! connecting, who is scrobbling and the listens waiting to be sent.
 
-use iced::font::Weight;
+use iced::Element;
 use iced::widget::{column, row, text, text_input};
-use iced::{Element, Font};
 use rust_i18n::t;
 
 use super::{Event, LastFm, Status};
-use crate::{Message, library, theme};
+use crate::{Message, theme};
 
 impl LastFm {
     /// The Last.fm part of the account screen.
     pub fn view(&self) -> Element<'_, Message> {
-        let title = text("Last.fm").size(20).font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        });
+        let title = text("Last.fm").size(20).font(theme::BOLD);
         let mut content = column![title].spacing(14).padding([8, 32]).max_width(720);
 
         content = match &self.status {
             Status::NeedsKeys => content.push(self.key_form()),
             Status::SignedOut => content
-                .push(library::note(t!("scrobbler.connect_note")))
+                .push(crate::theme::note(t!("scrobbler.connect_note")))
                 .push(crate::buttons::accent(
                     t!("scrobbler.connect"),
                     Message::LastFm(Event::Connect),
                 )),
-            Status::Connecting => content.push(library::note(t!("scrobbler.approve"))),
+            Status::Connecting => content.push(crate::theme::note(t!("scrobbler.approve"))),
             Status::Connected(session) => content
-                .push(library::note(t!(
+                .push(crate::theme::note(t!(
                     "scrobbler.scrobbling_as",
                     name = session.name
                 )))
@@ -52,7 +48,7 @@ impl LastFm {
         }
 
         if !self.pending.is_empty() {
-            content = content.push(library::note(match self.pending.len() {
+            content = content.push(crate::theme::note(match self.pending.len() {
                 1 => t!("scrobbler.pending_one"),
                 count => t!("scrobbler.pending_many", count = count),
             }));
@@ -74,7 +70,7 @@ impl LastFm {
                 .size(14)
         };
         let mut form = column![
-            library::note(t!("scrobbler.keys_note")),
+            crate::theme::note(t!("scrobbler.keys_note")),
             crate::buttons::outlined(
                 t!("scrobbler.create_account"),
                 Message::LastFm(Event::OpenApiPage)

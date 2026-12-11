@@ -1,8 +1,7 @@
 //! How the Explore screen and a mood's or genre's page look.
 
-use iced::font::Weight;
 use iced::widget::{Row, button, column, container, row, scrollable, space, text};
-use iced::{Center, Color, Element, Fill, Font, border};
+use iced::{Center, Color, Element, Fill, border};
 use rust_i18n::t;
 
 use super::{Event, Explore, Genre};
@@ -16,7 +15,7 @@ pub(super) const CHART_ROWS: usize = 10;
 
 /// The Explore screen.
 pub fn view<'a>(explore: &'a Explore, shared: Shared<'a>) -> Element<'a, Message> {
-    let mut content = column![heading(t!("explore.title"))].spacing(4);
+    let mut content = column![padded(theme::heading(t!("explore.title"), 26.0))].spacing(4);
     match (&explore.status, &explore.data) {
         (Status::Failed(error), _) => {
             let retry = Message::Select(crate::sidebar::NavItem::Explore);
@@ -64,7 +63,7 @@ pub fn view<'a>(explore: &'a Explore, shared: Shared<'a>) -> Element<'a, Message
                 content = content.push(section(t!("explore.genres"), None, chips(&data.genres)));
             }
         }
-        _ => content = content.push(padded(note(t!("search.loading")))),
+        _ => content = content.push(padded(theme::note(t!("search.loading")))),
     }
     scrollable(content.padding([14, 0])).height(Fill).into()
 }
@@ -72,7 +71,7 @@ pub fn view<'a>(explore: &'a Explore, shared: Shared<'a>) -> Element<'a, Message
 /// A mood's or genre's page.
 pub fn genre_view<'a>(explore: &'a Explore, shared: Shared<'a>) -> Element<'a, Message> {
     let name = explore.genre.as_ref().map_or("", |page| page.name.as_str());
-    let mut content = column![heading(name)].spacing(4);
+    let mut content = column![padded(theme::heading(name, 26.0))].spacing(4);
     match (&explore.genre_status, &explore.genre) {
         (Status::Failed(error), _) => {
             let retry = explore.genre_id.clone().map(|id| {
@@ -88,14 +87,14 @@ pub fn genre_view<'a>(explore: &'a Explore, shared: Shared<'a>) -> Element<'a, M
             )));
         }
         (Status::Done, Some(page)) if page.sections.is_empty() => {
-            content = content.push(padded(note(t!("explore.no_playlists"))));
+            content = content.push(padded(theme::note(t!("explore.no_playlists"))));
         }
         (Status::Done, Some(page)) => {
             for (title, tiles) in &page.sections {
                 content = content.push(section(title, None, search::shelf(tiles, shared)));
             }
         }
-        _ => content = content.push(padded(note(t!("search.loading")))),
+        _ => content = content.push(padded(theme::note(t!("search.loading")))),
     }
     scrollable(content.padding([14, 0])).height(Fill).into()
 }
@@ -133,17 +132,6 @@ fn chips(genres: &[Genre]) -> Element<'_, Message> {
         .into()
 }
 
-fn heading<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    padded(text(label).size(26).font(Font {
-        weight: Weight::Bold,
-        ..theme::INTER
-    }))
-}
-
 fn padded<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     container(content).padding([14, 32]).into()
-}
-
-fn note<'a>(message: impl text::IntoFragment<'a>) -> iced::widget::Text<'a> {
-    text(message).color(theme::text_secondary())
 }

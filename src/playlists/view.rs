@@ -1,11 +1,10 @@
 //! The playlist dialogs (new playlist, add to playlist, cover) and the note at the bottom.
 
-use iced::font::Weight;
 use iced::widget::{
     Column, button, center, column, container, mouse_area, opaque, row, scrollable, space, text,
     text_input,
 };
-use iced::{Center, Color, Element, Fill, Font, border};
+use iced::{Center, Color, Element, Fill, border};
 use rust_i18n::t;
 
 use super::{Dialog, Event, Privacy};
@@ -97,8 +96,8 @@ fn new_playlist<'a>(
     } else {
         t!("playlists.create")
     };
-    column![heading(t!("playlists.new_playlist"))]
-        .push(song.map(|title| note(t!("playlists.with_song", title = title))))
+    column![theme::heading(t!("playlists.new_playlist"), 20.0)]
+        .push(song.map(|title| theme::note(t!("playlists.with_song", title = title)).size(13)))
         .push(
             text_input(&t!("playlists.name"), name)
                 .on_input(|text| Message::Playlist(Event::NameChanged(text)))
@@ -142,7 +141,7 @@ fn add_to<'a>(
     .style(|_, status| theme::flat_button(status, false));
 
     let list: Element<'a, Message> = if own.is_empty() {
-        note(t!("playlists.no_own")).into()
+        theme::note(t!("playlists.no_own")).size(13).into()
     } else {
         let rows = own.into_iter().map(|tile| {
             button(
@@ -171,12 +170,12 @@ fn add_to<'a>(
     let list = container(list).max_height(320);
 
     column![
-        heading(t!("playlists.add_to_playlist")),
-        note(t!("playlists.quoted", title = song)),
+        theme::heading(t!("playlists.add_to_playlist"), 20.0),
+        theme::note(t!("playlists.quoted", title = song)).size(13),
         new,
         list
     ]
-    .push(busy.then(|| note(t!("playlists.adding"))))
+    .push(busy.then(|| theme::note(t!("playlists.adding")).size(13)))
     .push(actions(vec![crate::buttons::outlined(
         t!("playlists.cancel"),
         Some(Message::Playlist(Event::Close)),
@@ -205,8 +204,8 @@ fn cover<'a>(title: &'a str, path: &'a str, custom: bool, busy: bool) -> Column<
         idle(Event::UseCover),
     ));
     column![
-        heading(t!("playlists.cover_title")),
-        note(t!("playlists.cover_note", title = title)),
+        theme::heading(t!("playlists.cover_title"), 20.0),
+        theme::note(t!("playlists.cover_note", title = title)).size(13),
         crate::buttons::outlined(t!("playlists.choose_image"), idle(Event::BrowseCover)),
         text_input(&t!("playlists.paste_path"), path)
             .on_input(|text| Message::Playlist(Event::CoverPathChanged(text)))
@@ -223,20 +222,6 @@ fn actions(buttons: Vec<Element<'_, Message>>) -> Element<'_, Message> {
         .spacing(8)
         .align_y(Center)
         .into()
-}
-
-fn heading<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(label)
-        .size(20)
-        .font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        })
-        .into()
-}
-
-fn note<'a>(message: impl text::IntoFragment<'a>) -> iced::widget::Text<'a> {
-    text(message).size(13).color(theme::text_secondary())
 }
 
 fn error_text(message: &str) -> iced::widget::Text<'_> {

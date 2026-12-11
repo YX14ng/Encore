@@ -1,9 +1,8 @@
 //! The mini player: the window shrinks to the cover, the song and the controls, and stays
 //! above other windows until the user expands it again.
 
-use iced::font::Weight;
 use iced::widget::{column, container, image, row, space, stack};
-use iced::{Center, ContentFit, Element, Fill, Font, Size, border};
+use iced::{Center, ContentFit, Element, Fill, Size, border};
 
 use crate::clock::Playback;
 use crate::player::{self, Controls};
@@ -37,10 +36,7 @@ pub fn view<'a>(
     let details = column![
         crate::ellipsis::line(&song.title)
             .size(16)
-            .font(Font {
-                weight: Weight::Bold,
-                ..theme::INTER
-            })
+            .font(theme::BOLD)
             .width(Fill)
             .align_x(Center),
         crate::ellipsis::line(song.byline())

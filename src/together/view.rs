@@ -1,6 +1,5 @@
 //! The together screen: host a session or join one, and see who is listening.
 
-use iced::font::Weight;
 use iced::widget::{Column, column, container, row, scrollable, text, text_input};
 use iced::{Element, Fill, Font, border};
 use rust_i18n::t;
@@ -12,7 +11,9 @@ use crate::{Message, theme};
 pub fn view(together: &Together) -> Element<'_, Message> {
     let body: Element<'_, Message> = match &together.session {
         Session::Off => off(together),
-        Session::FindingAddress { .. } => note(t!("together.finding_address")),
+        Session::FindingAddress { .. } => {
+            theme::note(t!("together.finding_address")).size(13).into()
+        }
         Session::Hosting {
             invite,
             host,
@@ -26,14 +27,14 @@ pub fn view(together: &Together) -> Element<'_, Message> {
                 t!("together.opening_port")
             };
             let people: Element<'_, Message> = if listeners.is_empty() {
-                note(t!("together.nobody_yet"))
+                theme::note(t!("together.nobody_yet")).size(13).into()
             } else {
                 Column::with_children(listeners.iter().map(|name| text(name).size(14).into()))
                     .spacing(6)
                     .into()
             };
             column![
-                note(status),
+                theme::note(status).size(13),
                 section(t!("together.invite")),
                 container(
                     text(invite.encode())
@@ -54,7 +55,7 @@ pub fn view(together: &Together) -> Element<'_, Message> {
                     )
                 ]
                 .spacing(10),
-                note(t!("together.invite_note")),
+                theme::note(t!("together.invite_note")).size(13),
                 section(match listeners.len() {
                     1 => t!("together.listener_one"),
                     count => t!("together.listeners", count = count),
@@ -92,17 +93,18 @@ pub fn view(together: &Together) -> Element<'_, Message> {
             .into()
         }
         Session::Joining(config) => column![
-            note(t!(
+            theme::note(t!(
                 "together.connecting",
                 address = config.invite.socket_address()
-            )),
+            ))
+            .size(13),
             crate::buttons::outlined(t!("together.cancel"), Message::Together(Event::Leave)),
         ]
         .spacing(14)
         .into(),
         Session::Listening { host, .. } => column![
             text(t!("together.listening_along", host = host)).size(16),
-            note(t!("together.listening_note")),
+            theme::note(t!("together.listening_note")).size(13),
             crate::buttons::outlined(t!("together.leave"), Message::Together(Event::Leave)),
         ]
         .spacing(14)
@@ -110,8 +112,8 @@ pub fn view(together: &Together) -> Element<'_, Message> {
     };
 
     let mut content = column![
-        heading(t!("together.title"), 26.0),
-        note(t!("together.intro")),
+        theme::heading(t!("together.title"), 26.0),
+        theme::note(t!("together.intro")).size(13),
         body,
     ]
     .spacing(18);
@@ -148,7 +150,7 @@ fn off(together: &Together) -> Element<'_, Message> {
             .width(90),
         ]
         .spacing(10),
-        note(t!("together.port_note")),
+        theme::note(t!("together.port_note")).size(13),
         crate::buttons::accent(t!("together.host"), Message::Together(Event::StartHosting)),
         section(t!("together.join_section")),
         field(
@@ -163,26 +165,6 @@ fn off(together: &Together) -> Element<'_, Message> {
     .into()
 }
 
-fn heading<'a>(label: impl text::IntoFragment<'a>, size: f32) -> Element<'a, Message> {
-    text(label)
-        .size(size)
-        .font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        })
-        .into()
-}
-
 fn section<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(label)
-        .size(16)
-        .font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        })
-        .into()
-}
-
-fn note<'a>(message: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(message).size(13).color(theme::text_secondary()).into()
+    text(label).size(16).font(theme::BOLD).into()
 }

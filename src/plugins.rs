@@ -4,7 +4,6 @@
 use std::borrow::Cow;
 
 use iced::Element;
-use iced::font::Weight;
 use iced::widget::{column, text, toggler};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
@@ -143,10 +142,7 @@ impl Plugins {
             column![
                 toggler(self.is_on(plugin))
                     .label(plugin.name())
-                    .font(iced::Font {
-                        weight: Weight::Bold,
-                        ..theme::INTER
-                    })
+                    .font(theme::BOLD)
                     .on_toggle(move |on| Message::SetPlugin(plugin, on))
                     .style(theme::switch),
                 text(plugin.description())

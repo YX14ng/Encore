@@ -1,8 +1,7 @@
 //! An opened album, playlist or artist: a header with its image and a Play button, then its songs.
 
-use iced::font::Weight;
 use iced::widget::{Row, button, column, row, scrollable, space, text};
-use iced::{Center, Element, Fill, Font};
+use iced::{Center, Element, Fill};
 use rust_i18n::t;
 
 use crate::offline::{Offline, State};
@@ -55,7 +54,7 @@ pub fn view<'a>(
             )]
         }
         (_, Some(collection)) => loaded(width, collection, shared, offline, own, scroll, songs),
-        _ => column![note(t!("search.loading"))],
+        _ => column![theme::note(t!("search.loading"))],
     };
 
     scrollable(content.spacing(24).padding([28.0, PADDING]))
@@ -100,10 +99,7 @@ fn loaded<'a>(
         text(&collection.title)
             .size(title_size(&collection.title, details_width))
             .wrapping(text::Wrapping::WordOrGlyph)
-            .font(Font {
-                weight: Weight::Bold,
-                ..theme::INTER
-            }),
+            .font(theme::BOLD),
         text(&collection.subtitle)
             .size(13)
             .color(theme::text_secondary()),
@@ -140,11 +136,11 @@ fn loaded<'a>(
     };
 
     if collection.tracks.is_empty() {
-        return column![header, note(t!("collection.no_songs"))].width(Fill);
+        return column![header, theme::note(t!("collection.no_songs"))].width(Fill);
     }
     let total = collection.tracks.len();
     let list: iced::Element<'a, Message> = if songs.shown(total) == 0 {
-        note(t!("songs.no_match"))
+        theme::note(t!("songs.no_match")).into()
     } else {
         let rows = rows_in_sight(scroll, songs.shown(total));
         let own = own.then_some(collection.id.as_str());
@@ -171,10 +167,6 @@ fn title_size(title: &str, width: f32) -> f32 {
 /// The songs of the collection in sight when scrolled to `scroll`.
 pub fn rows_in_sight(scroll: Scroll, count: usize) -> std::ops::Range<usize> {
     search::song_rows_in_sight(scroll, LIST_TOP, count)
-}
-
-fn note<'a>(message: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(message).color(theme::text_secondary()).into()
 }
 
 /// Opens the dialog to give the playlist a cover of the user's own.

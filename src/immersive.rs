@@ -1,9 +1,8 @@
 //! The immersive view: the whole window (full screen) for the song that is playing, with a big
 //! cover over the blurred background and large lyrics beside it, like Cider's.
 
-use iced::font::Weight;
 use iced::widget::{button, column, container, image, row, space, stack, text};
-use iced::{Center, Color, ContentFit, Element, Fill, Font, border};
+use iced::{Center, Color, ContentFit, Element, Fill, border};
 
 use rust_i18n::t;
 
@@ -74,10 +73,7 @@ pub fn view<'a>(
     if let Some(video) = video {
         let caption = row![
             column![
-                text(&song.title).size(22).font(Font {
-                    weight: Weight::Bold,
-                    ..theme::INTER
-                }),
+                text(&song.title).size(22).font(theme::BOLD),
                 crate::artist_links::byline(song, 15.0, theme::text_secondary()),
             ]
             .spacing(4),
@@ -97,10 +93,7 @@ pub fn view<'a>(
 
     let details = column![
         cover,
-        text(&song.title).size(30).font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        }),
+        text(&song.title).size(30).font(theme::BOLD),
         crate::artist_links::byline(song, 17.0, theme::text_secondary()),
         exit,
     ]

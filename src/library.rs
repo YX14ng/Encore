@@ -1,9 +1,8 @@
 //! The signed-in user's library: history, saved songs, liked songs, albums, artists and
 //! playlists. Also the account screen where the user signs in or out.
 
-use iced::font::Weight;
 use iced::widget::{Row, column, scrollable, text, text_input};
-use iced::{Element, Fill, Font, border};
+use iced::{Element, Fill, border};
 use rust_i18n::t;
 use rustypipe::client::RustyPipe;
 use serde::{Deserialize, Serialize};
@@ -438,7 +437,7 @@ pub fn shelf_view<'a>(
                 let tracks = data.shelf_tracks(shelf).unwrap_or_default();
                 let shown = songs.shown(tracks.len());
                 let list: Element<'a, Message> = if !tracks.is_empty() && shown == 0 {
-                    note(t!("songs.no_match"))
+                    theme::note(t!("songs.no_match")).into()
                 } else {
                     let rows = shelf_rows_in_sight(scroll, shown);
                     search::long_track_list(tracks, songs.order(), None, rows, shared)
@@ -462,9 +461,11 @@ pub fn shelf_view<'a>(
             Shelf::Mixes => mixes(data, shared),
             Shelf::Downloads => search::offline_grid(downloads, shared),
         },
-        Account::Checking | Account::SigningIn | Account::Waiting => note(t!("library.loading")),
+        Account::Checking | Account::SigningIn | Account::Waiting => {
+            theme::note(t!("library.loading")).into()
+        }
         Account::SignedOut | Account::Failed(_) => column![
-            note(t!("library.signed_out")),
+            theme::note(t!("library.signed_out")),
             crate::buttons::accent(
                 t!("library.sign_in"),
                 Message::Account(crate::account::Event::Open)
@@ -474,16 +475,20 @@ pub fn shelf_view<'a>(
         .into(),
     };
 
-    scrollable(column![heading(title), body].spacing(18).padding([28, 32]))
-        .id(SHELF_SCROLL_ID)
-        .on_scroll(|viewport| {
-            Message::ShelfScrolled(Scroll {
-                offset: viewport.absolute_offset().y,
-                height: viewport.bounds().height,
-            })
+    scrollable(
+        column![theme::heading(title, 26.0), body]
+            .spacing(18)
+            .padding([28, 32]),
+    )
+    .id(SHELF_SCROLL_ID)
+    .on_scroll(|viewport| {
+        Message::ShelfScrolled(Scroll {
+            offset: viewport.absolute_offset().y,
+            height: viewport.bounds().height,
         })
-        .height(Fill)
-        .into()
+    })
+    .height(Fill)
+    .into()
 }
 
 /// The account screen: sign in through the default browser, pick another browser, import a
@@ -494,7 +499,7 @@ pub fn account_view<'a>(
     cookie_path: &'a str,
     photo: Option<crate::picture::Picture>,
 ) -> Element<'a, Message> {
-    let mut content = column![heading(t!("library.account_title"))]
+    let mut content = column![theme::heading(t!("library.account_title"), 26.0)]
         .spacing(18)
         .padding([28, 32])
         .max_width(720);
@@ -514,26 +519,23 @@ pub fn account_view<'a>(
                         .style(|_| theme::panel(theme::hero()).border(border::rounded(48)))
                         .into(),
                 };
-                let names = column![text(&profile.name).size(22).font(Font {
-                    weight: Weight::Bold,
-                    ..theme::INTER
-                })]
-                .push(
-                    profile
-                        .handle
-                        .as_deref()
-                        .map(|handle| text(handle).color(theme::text_secondary())),
-                )
-                .spacing(4);
+                let names = column![text(&profile.name).size(22).font(theme::BOLD)]
+                    .push(
+                        profile
+                            .handle
+                            .as_deref()
+                            .map(|handle| text(handle).color(theme::text_secondary())),
+                    )
+                    .spacing(4);
                 content = content.push(
                     iced::widget::row![photo, names]
                         .spacing(20)
                         .align_y(iced::Center),
                 );
             }
-            content = content.push(note(t!("library.signed_in_note")));
+            content = content.push(theme::note(t!("library.signed_in_note")));
             for line in session {
-                content = content.push(note(line));
+                content = content.push(theme::note(line));
             }
             content = content.push(crate::buttons::accent(
                 t!("library.sign_out"),
@@ -541,23 +543,22 @@ pub fn account_view<'a>(
             ));
         }
         Account::Checking | Account::SigningIn => {
-            content = content.push(note(t!("library.signing_in")));
+            content = content.push(theme::note(t!("library.signing_in")));
         }
         Account::Waiting => {
-            content = content.push(note(t!("library.waiting")));
+            content = content.push(theme::note(t!("library.waiting")));
         }
         Account::SignedOut | Account::Failed(_) => {
             if let Account::Failed(error) = account {
                 content = content
                     .push(text(t!("library.sign_in_failed", error = error)).color(theme::accent()));
             }
-            content =
-                content
-                    .push(note(t!("library.sign_in_window_note")))
-                    .push(crate::buttons::accent(
-                        t!("library.sign_in"),
-                        Message::Account(crate::account::Event::OpenWindow),
-                    ));
+            content = content
+                .push(theme::note(t!("library.sign_in_window_note")))
+                .push(crate::buttons::accent(
+                    t!("library.sign_in"),
+                    Message::Account(crate::account::Event::OpenWindow),
+                ));
             content = other_sign_ins(content, cookie_path, crate::platform::in_flatpak());
         }
     }
@@ -579,15 +580,17 @@ fn other_sign_ins<'a>(
         Message::Account(Event::PickCookies),
     );
     if in_flatpak {
-        return content.push(note(t!("library.cookies_note"))).push(pick);
+        return content
+            .push(theme::note(t!("library.cookies_note")))
+            .push(pick);
     }
     let browsers = BROWSERS.iter().map(|&(browser, name)| {
         crate::buttons::outlined(name, Message::Account(Event::SignInWith(browser)))
     });
     content
-        .push(note(t!("library.browser_note")))
+        .push(theme::note(t!("library.browser_note")))
         .push(Row::with_children(browsers).spacing(8))
-        .push(note(t!("library.cookies_note")))
+        .push(theme::note(t!("library.cookies_note")))
         .push(
             iced::widget::row![
                 text_input("~/Downloads/cookies.txt", cookie_path)
@@ -612,31 +615,14 @@ fn mixes<'a>(data: &'a LibraryData, shared: Shared<'a>) -> Element<'a, Message> 
         ("library.from_history", &data.mixes),
     ] {
         if !tiles.is_empty() {
-            let title = text(t!(key)).size(18).font(Font {
-                weight: Weight::Bold,
-                ..theme::INTER
-            });
+            let title = text(t!(key)).size(18).font(theme::BOLD);
             sections = sections.push(column![title, search::card_grid(tiles, shared)].spacing(12));
         }
     }
     if data.made_for_you.is_empty() && data.mixes.is_empty() {
-        return note(t!("library.no_mixes"));
+        return theme::note(t!("library.no_mixes")).into();
     }
     sections.into()
-}
-
-fn heading<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(label)
-        .size(26)
-        .font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        })
-        .into()
-}
-
-pub(crate) fn note<'a>(message: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(message).color(theme::text_secondary()).into()
 }
 
 #[cfg(test)]

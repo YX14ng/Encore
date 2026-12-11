@@ -3,9 +3,8 @@
 
 use std::borrow::Cow;
 
-use iced::font::Weight;
 use iced::widget::{Column, button, column, container, row, scrollable, space, text, toggler};
-use iced::{Center, Element, Fill, Font};
+use iced::{Center, Element, Fill};
 
 use rust_i18n::t;
 
@@ -38,7 +37,7 @@ pub fn list<'a>(queue: &'a Queue, autoplay: bool, shared: Shared<'a>) -> Element
         .padding([4, 10])
         .style(|_, status| theme::flat_button(status, false))
     });
-    let header = row![heading(t!("queue.title"), 20.0), space::horizontal()]
+    let header = row![theme::heading(t!("queue.title"), 20.0), space::horizontal()]
         .push(clear)
         .align_y(Center);
 
@@ -212,22 +211,9 @@ fn label(label: Cow<'static, str>) -> Element<'static, Message> {
     container(
         text(label)
             .size(12)
-            .font(Font {
-                weight: Weight::Bold,
-                ..theme::INTER
-            })
+            .font(theme::BOLD)
             .color(theme::text_dim()),
     )
     .padding([8, 0])
     .into()
-}
-
-fn heading<'a>(label: impl text::IntoFragment<'a>, size: f32) -> Element<'a, Message> {
-    text(label)
-        .size(size)
-        .font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        })
-        .into()
 }
