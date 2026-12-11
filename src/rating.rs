@@ -132,7 +132,8 @@ pub(crate) enum Skip {
     /// It is skipped: the task plays the next one.
     Next(Effect),
     /// It is disliked, but the queue leads nowhere else: it is its last song, or every song
-    /// it goes round to was skipped already. It shows, paused.
+    /// it goes round to was skipped already. It shows, paused, until autoplay brings a song to
+    /// play in its place or the user plays it.
     Stay,
 }
 
@@ -142,13 +143,13 @@ impl App {
     pub(crate) fn show_rating(&mut self, track: &SearchTrack) -> Skip {
         self.rating = self.rating_of(&track.id);
         if self.rating != Rating::Dislike || !self.plugins.skip_disliked {
-            self.skipped.clear();
+            self.online.nothing_passed_over();
             return Skip::No;
         }
         let wrap = self.sound.settings.repeat != crate::queue::Repeat::Off;
         let somewhere_to_go = self.online.next_index(wrap).is_some();
-        if !somewhere_to_go || !self.skipped.insert(track.id.clone()) {
-            self.skipped.clear();
+        if !somewhere_to_go || !self.online.pass_over(&track.id) {
+            self.online.nothing_passed_over();
             return Skip::Stay;
         }
         Skip::Next(Effect::batch([

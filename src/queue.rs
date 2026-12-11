@@ -245,6 +245,11 @@ impl Queue {
         self.cursor = playing.and_then(|song| place(&self.order, song));
     }
 
+    /// Whether song `index` is among the songs to play, played or not.
+    pub fn is_queued(&self, index: usize) -> bool {
+        self.order.contains(&index)
+    }
+
     /// Takes song `index` out of the queue. The song that is playing stays.
     pub fn remove(&mut self, index: usize) {
         if self.playing() == Some(index) {

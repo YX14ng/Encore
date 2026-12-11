@@ -2,6 +2,7 @@
 //! playlists and downloading images. The audio player and its queue are in `playback`.
 
 mod ahead;
+mod passing;
 mod playback;
 
 pub use playback::Ready;
@@ -86,6 +87,10 @@ pub struct Online {
     opening_since: Option<std::time::Instant>,
     /// Pause was pressed while the song to play was downloading: it starts paused.
     held: bool,
+    /// The disliked songs passed over one after the other since a song last played.
+    passed_over: std::collections::HashSet<String>,
+    /// The song playing was to be passed over, but nothing came after it: it waits paused.
+    waits_for_more: bool,
     error: Option<String>,
     /// The repeat mode, which decides the song that comes next.
     repeat: Repeat,
@@ -144,6 +149,8 @@ impl Online {
             heard: false,
             opening_since: None,
             held: false,
+            passed_over: std::collections::HashSet::new(),
+            waits_for_more: false,
             error: None,
             repeat: settings.repeat,
             queued: None,

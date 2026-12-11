@@ -139,7 +139,7 @@ impl App {
             is_playing: !stay_paused,
         };
         if stay_paused {
-            self.online.set_paused(true);
+            self.online.wait_for_more();
         }
         self.words.lyrics = Lyrics::Loading;
         self.words.romanized = None;
@@ -446,12 +446,12 @@ mod tests {
             .play_queue(vec![first.clone(), second.clone()], 0);
 
         // Each one is skipped once...
-        app.online.stop_at(0);
+        app.online.start_at(0);
         assert!(matches!(app.show_rating(&first), Skip::Next(_)));
-        app.online.stop_at(1);
+        app.online.start_at(1);
         assert!(matches!(app.show_rating(&second), Skip::Next(_)));
         // ...and back at the first, the queue has nowhere else to go.
-        app.online.stop_at(0);
+        app.online.start_at(0);
         let _ = app.song_started(first.clone());
         assert_eq!(app.now_playing.title, first.title, "it shows");
         assert!(!app.playback.is_playing, "paused");
@@ -463,6 +463,27 @@ mod tests {
     }
 
     #[test]
+    fn a_new_queue_forgets_the_songs_passed_over_in_the_one_before() {
+        use crate::rating::Rating;
+
+        let mut app = App::starting();
+        let (disliked, other) = (song("aaaaaaaaaaa"), song("bbbbbbbbbbb"));
+        app.disliked.set(&disliked.id, Rating::Dislike);
+        let list = vec![disliked.clone(), other];
+        let _ = app.online.play_queue(list.clone(), 0);
+        app.online.start_at(0);
+        assert!(matches!(app.show_rating(&disliked), Skip::Next(_)));
+
+        // Before the next song plays, the same list is picked again.
+        let _ = app.online.play_queue(list, 0);
+        app.online.start_at(0);
+        assert!(
+            matches!(app.show_rating(&disliked), Skip::Next(_)),
+            "passed over again, not stopped on"
+        );
+    }
+
+    #[test]
     fn a_disliked_last_song_shows_paused_instead_of_playing_unseen() {
         use crate::rating::Rating;
 
@@ -471,7 +492,7 @@ mod tests {
         let (first, last) = (song("aaaaaaaaaaa"), song("bbbbbbbbbbb"));
         app.disliked.set(&last.id, Rating::Dislike);
         let _ = app.online.play_queue(vec![first, last.clone()], 0);
-        app.online.stop_at(1);
+        app.online.start_at(1);
 
         let _ = app.song_started(last.clone());
         assert_eq!(app.now_playing.title, last.title);

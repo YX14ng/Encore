@@ -219,9 +219,6 @@ struct App {
     rating: rating::Rating,
     /// The songs disliked in Encore, skipped when they come up again.
     disliked: rating::Disliked,
-    /// The disliked songs skipped one after the other since a song last played: a queue that
-    /// only leads back to them stops instead of going round for ever.
-    skipped: std::collections::HashSet<String>,
     /// The music video of the playing song, in the immersive view.
     video: video::Video,
     /// The now playing page, when it is open.
@@ -513,7 +510,6 @@ impl App {
             panel: Some(layout::Panel::Lyrics),
             rating: rating::Rating::None,
             disliked: rating::Disliked::load(),
-            skipped: std::collections::HashSet::new(),
             video: video::Video::default(),
             page: None,
             visualizer: visualizer::Visualizer::default(),

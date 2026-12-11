@@ -79,6 +79,8 @@ impl Online {
             .map(|collection| collection.id.clone());
         self.queue
             .replace(tracks, index, self.shuffle, &mut self.rng);
+        // Another queue: what was passed over in the one before says nothing about it.
+        self.passed_over.clear();
         if let Some(id) = source {
             self.queue.set_source(&id);
         }
@@ -119,6 +121,8 @@ impl Online {
         let loading = self.loading_started.filter(|_| self.loading.is_some());
         loading
             .map(|(index, _)| index)
+            // Taken out of the queue while it downloads, it is no place to put a song after.
+            .filter(|&index| self.queue.is_queued(index))
             .or_else(|| self.queue.playing())
     }
 
@@ -257,8 +261,10 @@ impl Online {
             return Effect::none();
         }
         self.queue.add_suggested(songs);
-        // The song may have ended while the radio loaded; then the first similar one plays.
-        let ended = self.loading.is_none() && self.mixer.as_ref().is_some_and(Mixer::is_idle);
+        // The song may have ended while the radio loaded, or be a disliked one left on only
+        // because nothing came after it; then the first similar one plays.
+        let idle = self.mixer.as_ref().is_some_and(Mixer::is_idle);
+        let ended = self.loading.is_none() && (idle || self.waits_for_more);
         match self.following() {
             Some(next) if ended => self.play(next),
             _ => self.prefetch_next(),
@@ -304,6 +310,7 @@ impl Online {
         self.loading = Some(id.clone());
         self.loading_started = Some((index, std::time::Instant::now()));
         self.held = false;
+        self.waits_for_more = false;
         // The song playing now must not go on into the queued one while this one downloads,
         // nor keep playing under the new song's name.
         self.forget_queued();
@@ -392,6 +399,8 @@ impl Online {
     /// loaded, so Play tries `index` again instead of resuming the old song.
     pub fn stop_at(&mut self, index: usize) {
         self.queue.set_playing(index);
+        self.passed_over.clear();
+        self.waits_for_more = false;
         self.forget_queued();
         self.next_file = None;
         self.playing_file = None;
@@ -464,6 +473,10 @@ impl Online {
             playback_log::note(format!("paused {paused} while loading {:?}", self.loading));
             self.held = paused;
             return;
+        }
+        if !paused {
+            // Played by hand, a song left on for want of another is heard out.
+            self.waits_for_more = false;
         }
         if let Some(mixer) = &mut self.mixer {
             mixer.set_paused(paused);
@@ -713,6 +726,56 @@ mod tests {
             empty.loading_track().map(|track| track.id.as_str()),
             Some("e")
         );
+    }
+
+    #[test]
+    fn play_next_still_works_when_the_song_on_its_way_was_taken_out() {
+        let mut online = Online::new(&AudioSettings::default());
+        let _ = online.play_queue(vec![track("a"), track("b"), track("c")], 0);
+        online.queue.set_playing(0);
+        let _ = online.play(1);
+        let _ = online.queue_remove(1);
+
+        let _ = online.play_next(track("d"));
+        let next = online
+            .queue
+            .next(false)
+            .and_then(|next| online.queue.get(next));
+        assert_eq!(next.map(|track| track.id.as_str()), Some("d"));
+    }
+
+    #[test]
+    fn a_disliked_last_song_gives_way_to_what_autoplay_brings() {
+        let mut online = Online::new(&AudioSettings::default());
+        assert!(online.autoplay());
+        let _ = online.play_queue(vec![track("a"), track("d")], 0);
+        // "d" is the one playing, and autoplay was asked for songs like it.
+        let _ = online.audio_ready(0, "a", Err("no mpv in tests".to_string()));
+        online.stop_at(1);
+        online.radio_for = Some("d".to_string());
+
+        online.wait_for_more();
+        let _ = online.radio_loaded("d".to_string(), Ok(vec![track("e")]));
+        assert_eq!(
+            online.loading_track().map(|track| track.id.as_str()),
+            Some("e"),
+            "the first similar song plays in its place"
+        );
+        assert!(!online.waits_for_more);
+    }
+
+    #[test]
+    fn a_disliked_last_song_played_by_hand_is_heard_out() {
+        let mut online = Online::new(&AudioSettings::default());
+        let _ = online.play_queue(vec![track("a"), track("d")], 0);
+        let _ = online.audio_ready(0, "a", Err("no mpv in tests".to_string()));
+        online.stop_at(1);
+        online.radio_for = Some("d".to_string());
+
+        online.wait_for_more();
+        online.set_paused(false);
+        let _ = online.radio_loaded("d".to_string(), Ok(vec![track("e")]));
+        assert!(online.loading_track().is_none(), "nothing takes its place");
     }
 
     #[test]
