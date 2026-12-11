@@ -1,6 +1,6 @@
 //! Encore's colors and shared styles.
 
-use iced::widget::{button, container, slider, svg, text, toggler, tooltip};
+use iced::widget::{button, container, scrollable, slider, svg, text, toggler, tooltip};
 use iced::{Background, Color, Font, Theme, border};
 
 /// The app's typeface, bundled in `assets/fonts/`.
@@ -156,4 +156,15 @@ pub fn tip<'a, Message: 'a>(
         .padding([3, 8])
         .style(|_| panel(hero()).border(border::rounded(6)));
     tooltip(content, label, position).gap(4).into()
+}
+
+/// A thin vertical scrollbar with its own room beside the content, for narrow columns where
+/// one drawn over the content would cover it.
+pub fn side_scrollbar() -> scrollable::Direction {
+    scrollable::Direction::Vertical(
+        scrollable::Scrollbar::new()
+            .width(4)
+            .scroller_width(4)
+            .spacing(4),
+    )
 }

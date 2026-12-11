@@ -178,10 +178,10 @@ pub fn view<'a>(
     } else {
         NavItem::None
     };
-    let mut content =
-        column![search_box(query), suggestion_list(suggestions, highlighted)].spacing(2);
+    // The search box stays at the top; the sections below it scroll.
+    let search = column![search_box(query), suggestion_list(suggestions, highlighted)].spacing(2);
 
-    content = content.push(section_header("YouTube Music", Section::Music, state));
+    let mut content = column![section_header("YouTube Music", Section::Music, state)].spacing(2);
     if state.is_open(Section::Music) {
         content = content.push(entries(&MUSIC, selected));
     }
@@ -262,7 +262,10 @@ pub fn view<'a>(
     };
     let footer = nav_button(glyph, label, NavItem::Account, selected);
 
-    container(column![scrollable(content).height(Fill), footer].spacing(6))
+    let sections = scrollable(content)
+        .direction(theme::side_scrollbar())
+        .height(Fill);
+    container(column![search, sections, footer].spacing(6))
         .width(WIDTH)
         .height(Fill)
         .padding([12, 10])
