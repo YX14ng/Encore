@@ -230,20 +230,26 @@ impl Offline {
         self.download_next()
     }
 
-    /// Moves on after a song finished (or failed) downloading.
-    pub fn track_done(&mut self, result: Result<PathBuf, String>) -> Effect {
-        let Some(job) = &mut self.job else {
+    /// Moves on after song `song` of collection `collection` finished (or failed) downloading.
+    pub fn track_done(
+        &mut self,
+        collection: &str,
+        song: &str,
+        result: Result<PathBuf, String>,
+    ) -> Effect {
+        let Some(job) = self
+            .job
+            .as_mut()
+            .filter(|job| job.id == collection && job.in_flight.as_deref() == Some(song))
+        else {
+            // Its download was removed meanwhile: the file goes too, unless a download uses it.
+            self.forget_late_file(song, &result);
             return Effect::none();
         };
-        let song = job.in_flight.take();
+        job.in_flight = None;
         if std::mem::take(&mut job.in_flight_removed) {
-            // Its file came after the song left: it goes too, unless a download uses it.
-            if let (Ok(path), Some(song)) = (&result, song)
-                && !self.is_used(&song)
-                && !cfg!(test)
-            {
-                let _ = std::fs::remove_file(path);
-            }
+            // Its file came after the song left the collection.
+            self.forget_late_file(song, &result);
             return self.download_next();
         }
         if result.is_err() {
@@ -253,6 +259,18 @@ impl Offline {
         self.download_next()
     }
 
+    /// Deletes the file of `song` that came after the song left its download, unless another
+    /// download uses it.
+    fn forget_late_file(&self, song: &str, result: &Result<PathBuf, String>) {
+        // Tests must never touch the user's downloads.
+        if let Ok(path) = result
+            && !self.is_used(song)
+            && !cfg!(test)
+        {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+
     /// Whether a downloaded collection has song `song`.
     fn is_used(&self, song: &str) -> bool {
         self.collections
@@ -260,11 +278,17 @@ impl Offline {
             .any(|collection| collection.tracks.iter().any(|track| track.id == song))
     }
 
+    /// Starts the next song of the download in progress, unless one is downloading already:
+    /// songs download one at a time.
     fn download_next(&mut self) -> Effect {
         loop {
             let Some(job) = &self.job else {
                 return Effect::none();
             };
+            if job.in_flight.is_some() {
+                return Effect::none();
+            }
+            let collection = job.id.clone();
             let song = self
                 .get(&job.id)
                 .and_then(|collection| collection.tracks.get(job.next))
@@ -273,8 +297,8 @@ impl Offline {
                 if let Some(job) = &mut self.job {
                     job.in_flight = Some(song.clone());
                 }
-                return Effect::perform(download::keep_offline(song), |result| {
-                    Message::Downloads(Event::TrackDone(result))
+                return Effect::perform(download::keep_offline(song.clone()), move |result| {
+                    Message::Downloads(Event::TrackDone(collection, song, result))
                 });
             }
             // Every song was tried: the next collection in line, if any.
@@ -356,14 +380,15 @@ impl Offline {
         self.save_all();
     }
 
-    /// Deletes a downloaded collection and the songs no other download uses.
-    pub fn remove(&mut self, id: &str) {
+    /// Deletes a downloaded collection and the songs no other download uses. The next
+    /// download in line starts if this one was downloading.
+    pub fn remove(&mut self, id: &str) -> Effect {
         let Some(position) = self
             .collections
             .iter()
             .position(|collection| collection.id == id)
         else {
-            return;
+            return Effect::none();
         };
         let removed = self.collections.remove(position);
         self.waiting.retain(|waiting| waiting != id);
@@ -377,6 +402,7 @@ impl Offline {
         self.missing.remove(id);
         self.forget_files(&removed);
         self.save_all();
+        self.download_next()
     }
 }
 
@@ -590,7 +616,7 @@ mod tests {
         let mut offline = offline_with(vec![kept]);
         assert!(offline.wants_image("https://lh3.googleusercontent.com/a"));
         assert!(!offline.wants_image("https://lh3.googleusercontent.com/other"));
-        offline.remove("a");
+        let _ = offline.remove("a");
         assert!(!offline.wants_image("https://lh3.googleusercontent.com/a"));
     }
 
@@ -662,11 +688,11 @@ mod tests {
         let mut offline = offline_with(vec![collection("a", &["x", "y", "z"])]);
         offline.job = Some(Job::new("a".to_string()));
         let _ = offline.download_next();
-        let _ = offline.track_done(Ok(PathBuf::from("x.webm")));
+        let _ = offline.track_done("a", "x", Ok(PathBuf::from("x.webm")));
         assert_eq!(offline.state("a"), State::Downloading { done: 1, total: 3 });
         // y is downloading when it is taken out.
         offline.remove_song("a", "y");
-        let _ = offline.track_done(Ok(PathBuf::from("y.webm")));
+        let _ = offline.track_done("a", "y", Ok(PathBuf::from("y.webm")));
         let job = offline.job.as_ref().expect("still downloading");
         assert_eq!(
             job.in_flight.as_deref(),
@@ -674,8 +700,41 @@ mod tests {
             "z is next, not skipped"
         );
         assert_eq!(offline.state("a"), State::Downloading { done: 1, total: 2 });
-        let _ = offline.track_done(Ok(PathBuf::from("z.webm")));
+        let _ = offline.track_done("a", "z", Ok(PathBuf::from("z.webm")));
         assert_eq!(offline.state("a"), State::Downloaded);
+    }
+
+    #[test]
+    fn a_second_download_waits_for_the_song_downloading() {
+        let mut offline = offline_with(vec![collection("a", &["x", "y"])]);
+        offline.job = Some(Job::new("a".to_string()));
+        let _ = offline.download_next();
+        let queued = offline.start(collection("b", &["z"]));
+        assert_eq!(
+            queued.units(),
+            0,
+            "x is still downloading: nothing else starts"
+        );
+        assert_eq!(offline.state("b"), State::Waiting);
+        let next = offline.track_done("a", "x", Ok(PathBuf::from("x.webm")));
+        assert_eq!(next.units(), 1, "then y");
+        assert_eq!(offline.state("a"), State::Downloading { done: 1, total: 2 });
+    }
+
+    #[test]
+    fn removing_the_download_in_progress_starts_the_next_from_its_first_song() {
+        let mut offline = offline_with(vec![collection("a", &["x", "y"])]);
+        offline.job = Some(Job::new("a".to_string()));
+        let _ = offline.download_next();
+        let _ = offline.start(collection("b", &["z", "w"]));
+        let next = offline.remove("a");
+        assert_eq!(next.units(), 1, "b starts at once");
+        // x comes after its download was removed: it is not taken for b's first song.
+        let late = offline.track_done("a", "x", Ok(PathBuf::from("x.webm")));
+        assert_eq!(late.units(), 0);
+        assert_eq!(offline.state("b"), State::Downloading { done: 0, total: 2 });
+        let job = offline.job.as_ref().expect("b downloading");
+        assert_eq!(job.in_flight.as_deref(), Some("z"));
     }
 
     #[test]
@@ -683,8 +742,8 @@ mod tests {
         let mut offline = offline_with(vec![collection("a", &["x", "y"])]);
         offline.job = Some(Job::new("a".to_string()));
         let _ = offline.download_next();
-        let _ = offline.track_done(Err("gone".to_string()));
-        let _ = offline.track_done(Ok(PathBuf::from("y.webm")));
+        let _ = offline.track_done("a", "x", Err("gone".to_string()));
+        let _ = offline.track_done("a", "y", Ok(PathBuf::from("y.webm")));
         assert_eq!(offline.state("a"), State::Incomplete { missing: 1 });
         let again = offline.get("a").cloned().expect("a");
         let _ = offline.start(again);

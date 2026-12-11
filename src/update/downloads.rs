@@ -30,11 +30,11 @@ impl App {
             Event::FolderPicked(None) => {}
             Event::UseDefaultFolder => return self.move_downloads(None),
             Event::FolderMoved(folder, result) => self.downloads_moved(folder, result),
-            Event::TrackDone(result) => {
-                let task = self.offline.track_done(result);
+            Event::TrackDone(collection, song, result) => {
+                let task = self.offline.track_done(&collection, &song, result);
                 return self.save_offline_covers(task);
             }
-            Event::Remove(id) => self.offline.remove(&id),
+            Event::Remove(id) => return self.offline.remove(&id),
             Event::Checked(id, Ok(fresh)) => self.offline.checked(&id, fresh.tracks),
             // Nothing is known; the button stays as it was.
             Event::Checked(_, Err(_)) => {}

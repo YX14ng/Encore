@@ -11,8 +11,8 @@ pub enum Event {
     Download(Collection),
     /// The whole song list of the collection on screen came (or did not), for its download.
     ListReady(Collection, Result<Collection, String>),
-    /// A song of the download in progress finished, with its file, or failed.
-    TrackDone(Result<PathBuf, String>),
+    /// Song `.1` of the download of collection `.0` finished, with its file, or failed.
+    TrackDone(String, String, Result<PathBuf, String>),
     /// Settings: choose the folder the downloads are kept in.
     PickFolder,
     /// The folder chosen, if one was.
