@@ -32,27 +32,27 @@
   <screenshots>
     <screenshot type="default">
       <caption>The home screen, with the lyrics beside it</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/home.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.1/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The now playing page with synced lyrics</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/now-playing.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.1/docs/screenshots/now-playing.png</image>
     </screenshot>
     <screenshot>
       <caption>The full screen view with the visualizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/full-screen.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.1/docs/screenshots/full-screen.png</image>
     </screenshot>
     <screenshot>
       <caption>An album</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/album.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.1/docs/screenshots/album.png</image>
     </screenshot>
     <screenshot>
       <caption>An artist's page</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/artist.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.1/docs/screenshots/artist.png</image>
     </screenshot>
     <screenshot>
       <caption>Sound settings: output, quality and equalizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.0/docs/screenshots/sound.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.1/docs/screenshots/sound.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1">
@@ -71,6 +71,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="1.0.1" date="2026-12-11">
+      <description>
+        <p>Playing an album and quickly another one no longer plays the first album's song under the second one's name. Downloads for offline listening go one song at a time again, and removing the download in progress no longer skips a song of the next one. A download stuck on a dead connection now gives up within minutes instead of leaving the player loading, and the session files given to yt-dlp are deleted even when Encore closes in the middle of a download. The caches of songs, videos and covers are kept under a size, and Encore's logs can only be read by the user. The About tab of a Flatpak says that Encore's own Flatpak repository keeps it up to date.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-07">
       <description>
         <p>Encore 1.0. Settings, the library, downloads and the Last.fm queue saved by Encore 0.9 keep working from here on, and the files Encore writes are checked against 0.9's in every build. Encore now comes as a Flatpak too. A cookies.txt can be picked with the system's file picker instead of typing its path, and inside a Flatpak the account screen offers only the ways of signing in that a Flatpak can use.</p>
