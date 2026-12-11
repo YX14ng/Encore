@@ -225,23 +225,24 @@ impl Queue {
         self.suggested.contains(&index)
     }
 
-    /// Moves song `index` (already in the queue) to play right after the current one.
-    pub fn play_next(&mut self, index: usize) {
-        let Some(cursor) = self.cursor else {
-            return;
-        };
-        if self.playing() == Some(index) {
+    /// Moves song `index` (already in the queue) to play right after song `current`: the one
+    /// playing, or the one on its way while the queue's first song still downloads.
+    pub fn play_after(&mut self, index: usize, current: usize) {
+        let place = |order: &[usize], song| order.iter().position(|&other| other == song);
+        if index == current || place(&self.order, current).is_none() {
             return;
         }
-        let Some(from) = self.order.iter().position(|&song| song == index) else {
+        let Some(from) = place(&self.order, index) else {
             return;
         };
+        let playing = self.playing();
         self.order.remove(from);
         // Moved up by hand, it is no longer just a suggestion.
         self.suggested.remove(&index);
-        let cursor = if from < cursor { cursor - 1 } else { cursor };
-        self.order.insert(cursor + 1, index);
-        self.cursor = Some(cursor);
+        let after = place(&self.order, current).map_or(self.order.len(), |at| at + 1);
+        self.order.insert(after, index);
+        // The cursor stays on the song that plays, wherever the move left it.
+        self.cursor = playing.and_then(|song| place(&self.order, song));
     }
 
     /// Takes song `index` out of the queue. The song that is playing stays.
@@ -368,15 +369,30 @@ mod tests {
         let mut queue = queue(3, 0, false);
         let added = queue.add(songs(1).remove(0));
         assert_eq!(queue.upcoming(), [1, 2, added]);
-        queue.play_next(added);
+        queue.play_after(added, 0);
         assert_eq!(queue.upcoming(), [added, 1, 2]);
         assert_eq!(queue.next(false), Some(added));
     }
 
     #[test]
+    fn a_song_can_play_after_the_first_one_before_anything_plays() {
+        let mut queue = Queue::default();
+        queue.replace(songs(3), 0, false, &mut fastrand::Rng::with_seed(1));
+        assert_eq!(queue.playing(), None, "the first song still downloads");
+        let added = queue.add(songs(1).remove(0));
+        queue.play_after(added, 0);
+        assert_eq!(queue.order, [0, added, 1, 2]);
+        assert_eq!(queue.playing(), None);
+        // Nothing moves after a song that is not in the queue, or after itself.
+        queue.play_after(2, 9);
+        queue.play_after(2, 2);
+        assert_eq!(queue.order, [0, added, 1, 2]);
+    }
+
+    #[test]
     fn play_next_can_bring_back_an_earlier_song() {
         let mut queue = queue(4, 2, false);
-        queue.play_next(0);
+        queue.play_after(0, 2);
         assert_eq!(queue.playing(), Some(2));
         assert_eq!(queue.upcoming(), [0, 3]);
         assert_eq!(queue.previous(false), Some(1));
@@ -433,7 +449,7 @@ mod tests {
             &[1, picked, 2, 3, 4],
             "picked songs go first"
         );
-        queue.play_next(2);
+        queue.play_after(2, 0);
         assert!(!queue.is_suggested(2), "moved up by hand");
         queue.replace(songs(1), 0, false, &mut fastrand::Rng::with_seed(1));
         assert!(!queue.is_suggested(2));

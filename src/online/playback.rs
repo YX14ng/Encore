@@ -95,7 +95,7 @@ impl Online {
 
     /// Adds `track` at the end of the queue, or plays it when nothing is queued.
     pub fn add_to_queue(&mut self, track: SearchTrack) -> Effect {
-        if !self.is_active() {
+        if self.current_index().is_none() {
             return self.play_queue(vec![track], 0);
         }
         self.queue.add(track);
@@ -104,12 +104,27 @@ impl Online {
 
     /// Puts `track` right after the song playing, or plays it when nothing is queued.
     pub fn play_next(&mut self, track: SearchTrack) -> Effect {
-        if !self.is_active() {
+        let Some(current) = self.current_index() else {
             return self.play_queue(vec![track], 0);
-        }
+        };
         let index = self.queue.add(track);
-        self.queue.play_next(index);
+        self.queue.play_after(index, current);
         self.prefetch_next()
+    }
+
+    /// The song the queue is at: the one on its way, which is the one that plays next
+    /// whatever plays now, else the one playing. A new queue has neither a moment: its first
+    /// song still downloads, and it is a queue all the same.
+    fn current_index(&self) -> Option<usize> {
+        let loading = self.loading_started.filter(|_| self.loading.is_some());
+        loading
+            .map(|(index, _)| index)
+            .or_else(|| self.queue.playing())
+    }
+
+    /// Whether a song is downloading to play.
+    pub fn is_loading(&self) -> bool {
+        self.loading.is_some()
     }
 
     /// Plays `track` followed by the similar songs YouTube found for it, in their order.
@@ -127,7 +142,9 @@ impl Online {
 
     /// Moves song `index` of the queue to play right after the current one.
     pub fn queue_play_next(&mut self, index: usize) -> Effect {
-        self.queue.play_next(index);
+        if let Some(current) = self.current_index() {
+            self.queue.play_after(index, current);
+        }
         self.prefetch_next()
     }
 
@@ -662,6 +679,40 @@ mod tests {
     fn play_just_resumes_when_nothing_is_stuck() {
         let mut online = Online::new(&AudioSettings::default());
         assert!(online.restart_if_stuck(std::time::Instant::now()).is_none());
+    }
+
+    #[test]
+    fn songs_added_while_the_first_one_downloads_join_the_queue() {
+        let mut online = Online::new(&AudioSettings::default());
+        let _ = online.play_queue(vec![track("a"), track("b")], 0);
+        assert!(!online.is_active(), "nothing plays yet");
+
+        let _ = online.add_to_queue(track("c"));
+        let _ = online.play_next(track("d"));
+        let ids = |online: &Online| -> Vec<String> {
+            (0..)
+                .map_while(|index| online.queue().get(index))
+                .map(|track| track.id.clone())
+                .collect()
+        };
+        assert_eq!(
+            ids(&online),
+            ["a", "b", "c", "d"],
+            "the album is still there"
+        );
+        assert_eq!(
+            online.loading_track().map(|track| track.id.as_str()),
+            Some("a"),
+            "and its first song still comes"
+        );
+
+        // With nothing queued, either one plays the song.
+        let mut empty = Online::new(&AudioSettings::default());
+        let _ = empty.add_to_queue(track("e"));
+        assert_eq!(
+            empty.loading_track().map(|track| track.id.as_str()),
+            Some("e")
+        );
     }
 
     #[test]

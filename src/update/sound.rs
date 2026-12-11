@@ -13,7 +13,7 @@ impl App {
             return restart;
         }
         self.playback.toggle();
-        if self.online.is_active() {
+        if self.online.is_active() || self.online.is_loading() {
             self.online.set_paused(!self.playback.is_playing);
         }
         Effect::none()

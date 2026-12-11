@@ -302,9 +302,10 @@ impl App {
         }
     }
 
-    /// Whether a song is in the player: one from YouTube, or a sample in tests.
+    /// Whether a song is in the player: one from YouTube (playing, or on its way), or a
+    /// sample in tests.
     pub(crate) fn has_song(&self) -> bool {
-        self.online.is_active() || self.sampling()
+        self.online.is_active() || self.online.is_loading() || self.sampling()
     }
 
     /// Starts scrolling the lyrics panel when the current line changes.
@@ -409,6 +410,32 @@ mod tests {
         );
         assert_eq!(Some(app.now_playing.title.as_str()), third.as_deref());
         assert!(!app.playback.is_playing);
+    }
+
+    #[test]
+    fn pause_holds_the_first_song_of_a_new_queue_while_it_downloads() {
+        let mut app = App::starting();
+        let song = SearchTrack {
+            artists: Vec::new(),
+            id: "aaaaaaaaaaa".to_string(),
+            title: "First".to_string(),
+            artist: String::new(),
+            album: String::new(),
+            duration: 200,
+            cover_url: None,
+            entry: None,
+        };
+        let _ = app.update(Message::PlayQueue(vec![song], 0));
+        assert!(app.has_song(), "the song on its way is in the player");
+        assert!(app.playback.is_playing);
+
+        let _ = app.update(Message::TogglePlay);
+        assert!(!app.playback.is_playing);
+        assert!(app.online.held(), "it starts paused once it comes");
+
+        let _ = app.update(Message::TogglePlay);
+        assert!(app.playback.is_playing);
+        assert!(!app.online.held());
     }
 
     #[test]
