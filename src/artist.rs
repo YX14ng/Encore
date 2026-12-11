@@ -5,7 +5,7 @@
 use iced::font::Weight;
 use iced::gradient::Linear;
 use iced::widget::{Column, button, column, container, image, row, scrollable, space, stack, text};
-use iced::{Center, ContentFit, Degrees, Element, Fill, Font, border};
+use iced::{Center, ContentFit, Degrees, Element, Fill, Font};
 use rust_i18n::t;
 use rustypipe::model::{AlbumType, MusicArtist};
 
@@ -203,8 +203,8 @@ fn buttons<'a>(
         })
     });
     row![
-        pill(t!("search.play"), play, true),
-        pill(t!("artist.radio"), radio, false),
+        crate::buttons::accent(t!("search.play"), play),
+        crate::buttons::outlined(t!("artist.radio"), radio),
         crate::collection::download_button(collection, offline),
     ]
     .spacing(10)
@@ -235,27 +235,6 @@ pub(crate) fn section<'a>(
         .push(body)
         .spacing(12)
         .padding([14, 32])
-        .into()
-}
-
-fn pill<'a>(
-    label: impl text::IntoFragment<'a>,
-    message: Option<Message>,
-    primary: bool,
-) -> Element<'a, Message> {
-    button(text(label).size(14).color(theme::text_primary()))
-        .on_press_maybe(message)
-        .padding([8, 22])
-        .style(move |_, status| {
-            let mut style = theme::flat_button(status, false);
-            if primary {
-                style.background = Some(theme::accent().into());
-                style.border = border::rounded(18);
-            } else {
-                style.border = border::rounded(18).color(theme::line()).width(1);
-            }
-            style
-        })
         .into()
 }
 

@@ -30,10 +30,9 @@ const TABS: [(Tab, &str); 4] = [
 
 /// The screen: a heading, the tabs and the selected tab's `content`.
 pub fn view(tab: Tab, content: Element<'_, Message>) -> Element<'_, Message> {
-    let tabs = Row::with_children(
-        TABS.iter()
-            .map(|&(each, key)| chip(t!(key), each == tab, Message::OpenSettings(each))),
-    )
+    let tabs = Row::with_children(TABS.iter().map(|&(each, key)| {
+        crate::buttons::chip(t!(key), each == tab, Message::OpenSettings(each))
+    }))
     .spacing(8);
     scrollable(
         column![heading(t!("settings.title"), 26.0), tabs, content]
@@ -62,12 +61,12 @@ pub fn appearance<'a>(
     .wrap();
 
     let mut accents = vec![
-        chip(
+        crate::buttons::chip(
             t!("settings.accent_theme"),
             appearance.accent == Accent::Theme,
             Message::PickAccent(Accent::Theme),
         ),
-        chip(
+        crate::buttons::chip(
             t!("settings.accent_cover"),
             appearance.accent == Accent::Cover,
             Message::PickAccent(Accent::Cover),
@@ -139,9 +138,13 @@ fn languages(chosen: Option<&str>) -> Element<'static, Message> {
         Some(language) => t!("settings.language_system_named", name = language.name),
         None => t!("settings.language_system"),
     };
-    let mut chips = vec![chip(system, chosen.is_none(), Message::PickLanguage(None))];
+    let mut chips = vec![crate::buttons::chip(
+        system,
+        chosen.is_none(),
+        Message::PickLanguage(None),
+    )];
     chips.extend(LANGUAGES.iter().map(|language| {
-        chip(
+        crate::buttons::chip(
             language.name,
             chosen == Some(language.code),
             Message::PickLanguage(Some(language.code.to_string())),
@@ -222,26 +225,6 @@ fn swatch(color: Color, selected: bool, message: Message) -> Element<'static, Me
             background: Some(color.into()),
             border: border::rounded(14).color(ring).width(2),
             ..button::Style::default()
-        })
-        .into()
-}
-
-fn chip<'a>(
-    label: impl text::IntoFragment<'a>,
-    selected: bool,
-    message: Message,
-) -> Element<'a, Message> {
-    button(text(label).size(13))
-        .on_press(message)
-        .padding([6, 14])
-        .style(move |_, status| {
-            let mut style = theme::flat_button(status, false);
-            if selected {
-                style.background = Some(theme::accent().into());
-                style.text_color = Color::WHITE;
-            }
-            style.border = border::rounded(16).color(theme::line()).width(1);
-            style
         })
         .into()
 }

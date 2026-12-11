@@ -2,7 +2,7 @@
 //! playlists. Also the account screen where the user signs in or out.
 
 use iced::font::Weight;
-use iced::widget::{Row, button, column, scrollable, text, text_input};
+use iced::widget::{Row, column, scrollable, text, text_input};
 use iced::{Element, Fill, Font, border};
 use rust_i18n::t;
 use rustypipe::client::RustyPipe;
@@ -465,7 +465,7 @@ pub fn shelf_view<'a>(
         Account::Checking | Account::SigningIn | Account::Waiting => note(t!("library.loading")),
         Account::SignedOut | Account::Failed(_) => column![
             note(t!("library.signed_out")),
-            accent_button(
+            crate::buttons::accent(
                 t!("library.sign_in"),
                 Message::Account(crate::account::Event::Open)
             ),
@@ -535,7 +535,7 @@ pub fn account_view<'a>(
             for line in session {
                 content = content.push(note(line));
             }
-            content = content.push(accent_button(
+            content = content.push(crate::buttons::accent(
                 t!("library.sign_out"),
                 Message::Account(crate::account::Event::SignOut),
             ));
@@ -551,12 +551,13 @@ pub fn account_view<'a>(
                 content = content
                     .push(text(t!("library.sign_in_failed", error = error)).color(theme::accent()));
             }
-            content = content
-                .push(note(t!("library.sign_in_window_note")))
-                .push(accent_button(
-                    t!("library.sign_in"),
-                    Message::Account(crate::account::Event::OpenWindow),
-                ));
+            content =
+                content
+                    .push(note(t!("library.sign_in_window_note")))
+                    .push(crate::buttons::accent(
+                        t!("library.sign_in"),
+                        Message::Account(crate::account::Event::OpenWindow),
+                    ));
             content = other_sign_ins(content, cookie_path, crate::platform::in_flatpak());
         }
     }
@@ -573,7 +574,7 @@ fn other_sign_ins<'a>(
     in_flatpak: bool,
 ) -> iced::widget::Column<'a, Message> {
     use crate::account::Event;
-    let pick = outlined_button(
+    let pick = crate::buttons::outlined(
         t!("library.choose_file"),
         Message::Account(Event::PickCookies),
     );
@@ -581,7 +582,7 @@ fn other_sign_ins<'a>(
         return content.push(note(t!("library.cookies_note"))).push(pick);
     }
     let browsers = BROWSERS.iter().map(|&(browser, name)| {
-        outlined_button(name, Message::Account(Event::SignInWith(browser)))
+        crate::buttons::outlined(name, Message::Account(Event::SignInWith(browser)))
     });
     content
         .push(note(t!("library.browser_note")))
@@ -594,42 +595,13 @@ fn other_sign_ins<'a>(
                     .on_submit(Message::Account(Event::ImportCookies))
                     .padding([8, 12]),
                 pick,
-                accent_button(t!("library.import"), Message::Account(Event::ImportCookies)),
+                crate::buttons::accent(
+                    t!("library.import"),
+                    Message::Account(Event::ImportCookies)
+                ),
             ]
             .spacing(8),
         )
-}
-
-/// A button with an outline, quieter than the accented one.
-fn outlined_button<'a>(
-    label: impl text::IntoFragment<'a>,
-    message: Message,
-) -> Element<'a, Message> {
-    button(text(label).size(14))
-        .on_press(message)
-        .padding([8, 18])
-        .style(|_, status| {
-            let mut style = theme::flat_button(status, false);
-            style.border = border::rounded(18).color(theme::line()).width(1);
-            style
-        })
-        .into()
-}
-
-pub(crate) fn accent_button<'a>(
-    label: impl text::IntoFragment<'a>,
-    message: Message,
-) -> Element<'a, Message> {
-    button(text(label).size(14).color(theme::text_primary()))
-        .on_press(message)
-        .padding([8, 22])
-        .style(|_, status| {
-            let mut style = theme::flat_button(status, false);
-            style.background = Some(theme::accent().into());
-            style.border = border::rounded(18);
-            style
-        })
-        .into()
 }
 
 /// "Radio & mixes": the mixes YouTube Music makes for the user, then radios from the history.

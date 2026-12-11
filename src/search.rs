@@ -159,22 +159,7 @@ fn all_sections<'a>(
 
 fn chips(selected: Filter) -> Element<'static, Message> {
     let chips = FILTERS.iter().map(|&(filter, key)| {
-        let active = filter == selected;
-        button(text(t!(key)).size(13))
-            .on_press(Message::SetFilter(filter))
-            .padding([6, 14])
-            .style(move |_, status| {
-                let mut style = theme::flat_button(status, false);
-                style.border = border::rounded(16).color(theme::line()).width(1);
-                if active {
-                    style.background = Some(theme::text_primary().into());
-                    style.text_color = theme::center_bg();
-                } else if style.background.is_none() {
-                    style.background = Some(theme::tint(0.06).into());
-                }
-                style
-            })
-            .into()
+        crate::buttons::chip(t!(key), filter == selected, Message::SetFilter(filter))
     });
     Row::with_children(chips).spacing(8).into()
 }

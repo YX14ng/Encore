@@ -51,7 +51,7 @@ fn equalizer(settings: &AudioSettings) -> Element<'_, Message> {
 
     let selected = settings.preset();
     let presets = Row::with_children(PRESETS.iter().enumerate().map(|(index, preset)| {
-        chip(
+        crate::buttons::chip(
             preset.name(),
             settings.equalizer && selected == Some(index),
             change(AudioChange::Preset(index)),
@@ -149,7 +149,7 @@ fn choice<'a>(label: String, selected: bool, message: Message) -> Element<'a, Me
 
 fn volume_step(settings: &AudioSettings) -> Element<'_, Message> {
     let choices = Row::with_children(crate::volume::STEPS.into_iter().map(|step| {
-        chip(
+        crate::buttons::chip(
             format!("{step}%"),
             settings.volume_step == step,
             change(AudioChange::VolumeStep(step)),
@@ -168,7 +168,7 @@ fn volume_step(settings: &AudioSettings) -> Element<'_, Message> {
 
 fn quality(settings: &AudioSettings) -> Element<'_, Message> {
     let choices = Row::with_children(Quality::ALL.into_iter().map(|quality| {
-        chip(
+        crate::buttons::chip(
             quality.label(),
             settings.quality == quality,
             change(AudioChange::Quality(quality)),
@@ -195,14 +195,14 @@ fn quality(settings: &AudioSettings) -> Element<'_, Message> {
 /// Where downloads are kept, with buttons to choose another folder or go back to the default.
 fn download_folder<'a>(settings: &AudioSettings, folder: &'a FolderStatus) -> Element<'a, Message> {
     let path = download::offline_dir().display().to_string();
-    let mut buttons = row![chip(
+    let mut buttons = row![crate::buttons::chip(
         t!("audio.download_folder_change"),
         false,
         Message::Downloads(crate::offline::Event::PickFolder)
     )]
     .spacing(8);
     if settings.download_folder.is_some() {
-        buttons = buttons.push(chip(
+        buttons = buttons.push(crate::buttons::chip(
             t!("audio.download_folder_default"),
             false,
             Message::Downloads(crate::offline::Event::UseDefaultFolder),
@@ -231,7 +231,7 @@ fn download_folder<'a>(settings: &AudioSettings, folder: &'a FolderStatus) -> El
 
 fn compressor(settings: &AudioSettings) -> Element<'_, Message> {
     let strengths = Row::with_children(Compressor::ALL.into_iter().map(|strength| {
-        chip(
+        crate::buttons::chip(
             strength.label(),
             settings.compressor == strength,
             change(AudioChange::Compressor(strength)),
@@ -333,26 +333,6 @@ fn frequency_label(hertz: u32) -> String {
     } else {
         hertz.to_string()
     }
-}
-
-fn chip<'a>(
-    label: impl text::IntoFragment<'a>,
-    selected: bool,
-    message: Message,
-) -> Element<'a, Message> {
-    button(text(label).size(13))
-        .on_press(message)
-        .padding([6, 14])
-        .style(move |_, status| {
-            let mut style = theme::flat_button(status, false);
-            if selected {
-                style.background = Some(theme::accent().into());
-                style.text_color = theme::text_primary();
-            }
-            style.border = border::rounded(16).color(theme::line()).width(1);
-            style
-        })
-        .into()
 }
 
 fn heading<'a>(label: impl text::IntoFragment<'a>, size: f32) -> Element<'a, Message> {

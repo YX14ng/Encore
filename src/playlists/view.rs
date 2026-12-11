@@ -85,7 +85,7 @@ fn new_playlist<'a>(
     busy: bool,
 ) -> Column<'a, Message> {
     let privacy_chips = row(Privacy::ALL.iter().map(|&each| {
-        chip(
+        crate::buttons::chip(
             each.label(),
             each == privacy,
             Message::Playlist(Event::PrivacyPicked(each)),
@@ -108,11 +108,11 @@ fn new_playlist<'a>(
         )
         .push(privacy_chips)
         .push(actions(vec![
-            secondary(
+            crate::buttons::outlined(
                 t!("playlists.cancel"),
                 Some(Message::Playlist(Event::Close)),
             ),
-            primary(create, (!busy).then_some(Message::Playlist(Event::Create))),
+            crate::buttons::accent(create, (!busy).then_some(Message::Playlist(Event::Create))),
         ]))
 }
 
@@ -177,7 +177,7 @@ fn add_to<'a>(
         list
     ]
     .push(busy.then(|| note(t!("playlists.adding"))))
-    .push(actions(vec![secondary(
+    .push(actions(vec![crate::buttons::outlined(
         t!("playlists.cancel"),
         Some(Message::Playlist(Event::Close)),
     )]))
@@ -187,16 +187,16 @@ fn cover<'a>(title: &'a str, path: &'a str, custom: bool, busy: bool) -> Column<
     let idle = |message: Event| (!busy).then_some(Message::Playlist(message));
     let mut buttons = Vec::new();
     if custom {
-        buttons.push(secondary(
+        buttons.push(crate::buttons::outlined(
             t!("playlists.use_youtube"),
             idle(Event::ResetCover),
         ));
     }
-    buttons.push(secondary(
+    buttons.push(crate::buttons::outlined(
         t!("playlists.cancel"),
         Some(Message::Playlist(Event::Close)),
     ));
-    buttons.push(primary(
+    buttons.push(crate::buttons::accent(
         if busy {
             t!("playlists.saving")
         } else {
@@ -207,7 +207,7 @@ fn cover<'a>(title: &'a str, path: &'a str, custom: bool, busy: bool) -> Column<
     column![
         heading(t!("playlists.cover_title")),
         note(t!("playlists.cover_note", title = title)),
-        secondary(t!("playlists.choose_image"), idle(Event::BrowseCover)),
+        crate::buttons::outlined(t!("playlists.choose_image"), idle(Event::BrowseCover)),
         text_input(&t!("playlists.paste_path"), path)
             .on_input(|text| Message::Playlist(Event::CoverPathChanged(text)))
             .on_submit(Message::Playlist(Event::UseCover))
@@ -222,57 +222,6 @@ fn actions(buttons: Vec<Element<'_, Message>>) -> Element<'_, Message> {
         .extend(buttons)
         .spacing(8)
         .align_y(Center)
-        .into()
-}
-
-fn primary<'a>(
-    label: impl text::IntoFragment<'a>,
-    message: Option<Message>,
-) -> Element<'a, Message> {
-    button(text(label).size(14).color(Color::WHITE))
-        .on_press_maybe(message)
-        .padding([8, 18])
-        .style(|_, status| {
-            let mut style = theme::flat_button(status, false);
-            style.background = Some(theme::accent().into());
-            style.border = border::rounded(18);
-            style
-        })
-        .into()
-}
-
-fn secondary<'a>(
-    label: impl text::IntoFragment<'a>,
-    message: Option<Message>,
-) -> Element<'a, Message> {
-    button(text(label).size(14))
-        .on_press_maybe(message)
-        .padding([8, 18])
-        .style(|_, status| {
-            let mut style = theme::flat_button(status, false);
-            style.border = border::rounded(18).color(theme::line()).width(1);
-            style
-        })
-        .into()
-}
-
-fn chip<'a>(
-    label: impl text::IntoFragment<'a>,
-    selected: bool,
-    message: Message,
-) -> Element<'a, Message> {
-    button(text(label).size(13))
-        .on_press(message)
-        .padding([6, 14])
-        .style(move |_, status| {
-            let mut style = theme::flat_button(status, false);
-            if selected {
-                style.background = Some(theme::accent().into());
-                style.text_color = Color::WHITE;
-            }
-            style.border = border::rounded(16).color(theme::line()).width(1);
-            style
-        })
         .into()
 }
 

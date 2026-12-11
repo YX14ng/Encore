@@ -228,11 +228,7 @@ pub fn toolbar(order: &SongOrder, total: usize) -> Element<'_, Message> {
         button(text(arrow).size(16))
             .on_press(Message::SongOrder(Event::Reverse))
             .padding([6, 12])
-            .style(|_, status| {
-                let mut style = theme::flat_button(status, false);
-                style.border = border::rounded(18).color(theme::line()).width(1);
-                style
-            }),
+            .style(|_, status| crate::buttons::outlined_style(status)),
         label,
         tooltip::Position::Bottom,
     );

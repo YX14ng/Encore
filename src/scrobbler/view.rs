@@ -2,8 +2,8 @@
 //! connecting, who is scrobbling and the listens waiting to be sent.
 
 use iced::font::Weight;
-use iced::widget::{button, column, row, text, text_input};
-use iced::{Element, Font, border};
+use iced::widget::{column, row, text, text_input};
+use iced::{Element, Font};
 use rust_i18n::t;
 
 use super::{Event, LastFm, Status};
@@ -22,7 +22,7 @@ impl LastFm {
             Status::NeedsKeys => content.push(self.key_form()),
             Status::SignedOut => content
                 .push(library::note(t!("scrobbler.connect_note")))
-                .push(library::accent_button(
+                .push(crate::buttons::accent(
                     t!("scrobbler.connect"),
                     Message::LastFm(Event::Connect),
                 )),
@@ -32,20 +32,20 @@ impl LastFm {
                     "scrobbler.scrobbling_as",
                     name = session.name
                 )))
-                .push(library::accent_button(
+                .push(crate::buttons::accent(
                     t!("scrobbler.disconnect"),
                     Message::LastFm(Event::Disconnect),
                 )),
             Status::Failed(error) => content
                 .push(text(t!("scrobbler.connect_failed", error = error)).color(theme::accent()))
-                .push(library::accent_button(
+                .push(crate::buttons::accent(
                     t!("scrobbler.connect"),
                     Message::LastFm(Event::Connect),
                 )),
         };
         // An account from the environment is changed there, not here.
         if !matches!(self.status, Status::NeedsKeys | Status::Connecting) && !self.keys_in_env {
-            content = content.push(secondary(
+            content = content.push(crate::buttons::outlined(
                 t!("scrobbler.forget_keys"),
                 Message::LastFm(Event::ForgetKeys),
             ));
@@ -75,7 +75,7 @@ impl LastFm {
         };
         let mut form = column![
             library::note(t!("scrobbler.keys_note")),
-            secondary(
+            crate::buttons::outlined(
                 t!("scrobbler.create_account"),
                 Message::LastFm(Event::OpenApiPage)
             ),
@@ -103,23 +103,10 @@ impl LastFm {
         if let Some(error) = &self.form.error {
             form = form.push(text(error).size(13).color(theme::accent()));
         }
-        form.push(row![library::accent_button(
+        form.push(row![crate::buttons::accent(
             t!("scrobbler.save_keys"),
             Message::LastFm(Event::SaveKeys)
         )])
         .into()
     }
-}
-
-/// An outlined button, quieter than the accented one.
-fn secondary<'a>(label: impl text::IntoFragment<'a>, message: Message) -> Element<'a, Message> {
-    button(text(label).size(14))
-        .on_press(message)
-        .padding([8, 18])
-        .style(|_, status| {
-            let mut style = theme::flat_button(status, false);
-            style.border = border::rounded(18).color(theme::line()).width(1);
-            style
-        })
-        .into()
 }

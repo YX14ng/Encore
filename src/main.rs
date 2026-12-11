@@ -13,6 +13,7 @@ mod audio_settings;
 mod audio_view;
 mod backdrop;
 mod browse;
+mod buttons;
 mod cache_limit;
 mod clock;
 mod collection;

@@ -44,6 +44,34 @@ pub fn accent() -> Color {
     palette().accent.into()
 }
 
+/// Above this luminance an accent is light (yellow, green, Nord's blue): text on it goes dark.
+const LIGHT_ACCENT: f32 = 0.4;
+
+/// The text color on the accent: white, or near black on a light accent where white would not
+/// read.
+pub fn on_accent() -> Color {
+    text_on(accent())
+}
+
+/// White on a dark or bright `background`, near black on a light one.
+fn text_on(background: Color) -> Color {
+    let linear = |channel: f32| {
+        if channel <= 0.04045 {
+            channel / 12.92
+        } else {
+            ((channel + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let luminance = 0.2126 * linear(background.r)
+        + 0.7152 * linear(background.g)
+        + 0.0722 * linear(background.b);
+    if luminance > LIGHT_ACCENT {
+        Color::from_rgb8(0x14, 0x14, 0x17)
+    } else {
+        Color::WHITE
+    }
+}
+
 /// Dividers and outlines.
 pub fn line() -> Color {
     tint(0.07)
@@ -167,4 +195,33 @@ pub fn side_scrollbar() -> scrollable::Direction {
             .scroller_width(4)
             .spacing(4),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_on_a_light_accent_is_dark() {
+        assert_eq!(
+            text_on(Color::from_rgb8(0xff, 0x44, 0x59)),
+            Color::WHITE,
+            "Encore's red"
+        );
+        assert_eq!(
+            text_on(Color::from_rgb8(0x4d, 0x8d, 0xff)),
+            Color::WHITE,
+            "blue"
+        );
+        assert_ne!(
+            text_on(Color::from_rgb8(0xf5, 0xc2, 0x42)),
+            Color::WHITE,
+            "yellow"
+        );
+        assert_ne!(
+            text_on(Color::from_rgb8(0x88, 0xc0, 0xd0)),
+            Color::WHITE,
+            "Nord's blue"
+        );
+    }
 }

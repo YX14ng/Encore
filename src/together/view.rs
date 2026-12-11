@@ -1,7 +1,7 @@
 //! The together screen: host a session or join one, and see who is listening.
 
 use iced::font::Weight;
-use iced::widget::{Column, button, column, container, row, scrollable, text, text_input};
+use iced::widget::{Column, column, container, row, scrollable, text, text_input};
 use iced::{Element, Fill, Font, border};
 use rust_i18n::t;
 
@@ -44,8 +44,14 @@ pub fn view(together: &Together) -> Element<'_, Message> {
                 .padding([8, 12])
                 .style(|_| container::background(theme::tint(0.05)).border(border::rounded(6))),
                 row![
-                    accent_button(t!("together.copy_invite"), Event::CopyInvite),
-                    plain_button(t!("together.end_session"), Event::Leave)
+                    crate::buttons::accent(
+                        t!("together.copy_invite"),
+                        Message::Together(Event::CopyInvite)
+                    ),
+                    crate::buttons::outlined(
+                        t!("together.end_session"),
+                        Message::Together(Event::Leave)
+                    )
                 ]
                 .spacing(10),
                 note(t!("together.invite_note")),
@@ -61,19 +67,19 @@ pub fn view(together: &Together) -> Element<'_, Message> {
                         text(t!("together.asks_to_join", name = name))
                             .size(14)
                             .width(Fill),
-                        accent_button(
+                        crate::buttons::accent(
                             t!("together.accept"),
-                            Event::Answer {
+                            Message::Together(Event::Answer {
                                 user_id: user_id.clone(),
                                 accept: true,
-                            }
+                            })
                         ),
-                        plain_button(
+                        crate::buttons::outlined(
                             t!("together.decline"),
-                            Event::Answer {
+                            Message::Together(Event::Answer {
                                 user_id: user_id.clone(),
                                 accept: false,
-                            }
+                            })
                         ),
                     ]
                     .spacing(10)
@@ -90,14 +96,14 @@ pub fn view(together: &Together) -> Element<'_, Message> {
                 "together.connecting",
                 address = config.invite.socket_address()
             )),
-            plain_button(t!("together.cancel"), Event::Leave),
+            crate::buttons::outlined(t!("together.cancel"), Message::Together(Event::Leave)),
         ]
         .spacing(14)
         .into(),
         Session::Listening { host, .. } => column![
             text(t!("together.listening_along", host = host)).size(16),
             note(t!("together.listening_note")),
-            plain_button(t!("together.leave"), Event::Leave),
+            crate::buttons::outlined(t!("together.leave"), Message::Together(Event::Leave)),
         ]
         .spacing(14)
         .into(),
@@ -143,7 +149,7 @@ fn off(together: &Together) -> Element<'_, Message> {
         ]
         .spacing(10),
         note(t!("together.port_note")),
-        accent_button(t!("together.host"), Event::StartHosting),
+        crate::buttons::accent(t!("together.host"), Message::Together(Event::StartHosting)),
         section(t!("together.join_section")),
         field(
             "encore:\u{2026}",
@@ -151,40 +157,10 @@ fn off(together: &Together) -> Element<'_, Message> {
             Event::InviteChanged
         )
         .on_submit(Message::Together(Event::Join)),
-        accent_button(t!("together.join"), Event::Join),
+        crate::buttons::accent(t!("together.join"), Message::Together(Event::Join)),
     ]
     .spacing(12)
     .into()
-}
-
-fn accent_button<'a>(label: impl text::IntoFragment<'a>, event: Event) -> Element<'a, Message> {
-    button(text(label).size(14).color(iced::Color::WHITE))
-        .on_press(Message::Together(event))
-        .padding([8, 18])
-        .style(|_, status| button::Style {
-            background: Some(
-                match status {
-                    button::Status::Hovered => theme::accent().scale_alpha(0.85),
-                    _ => theme::accent(),
-                }
-                .into(),
-            ),
-            border: border::rounded(18),
-            ..button::Style::default()
-        })
-        .into()
-}
-
-fn plain_button<'a>(label: impl text::IntoFragment<'a>, event: Event) -> Element<'a, Message> {
-    button(text(label).size(14))
-        .on_press(Message::Together(event))
-        .padding([8, 18])
-        .style(|_, status| {
-            let mut style = theme::flat_button(status, false);
-            style.border = border::rounded(18).color(theme::line()).width(1);
-            style
-        })
-        .into()
 }
 
 fn heading<'a>(label: impl text::IntoFragment<'a>, size: f32) -> Element<'a, Message> {

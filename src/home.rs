@@ -79,7 +79,7 @@ pub fn view<'a>(
         Sections::SignedOut { checking: false } => content.push(
             column![
                 crate::library::note(t!("library.signed_out")),
-                crate::library::accent_button(
+                crate::buttons::accent(
                     t!("library.sign_in"),
                     Message::Account(crate::account::Event::Open)
                 ),

@@ -2,7 +2,7 @@
 
 use iced::font::Weight;
 use iced::widget::{Row, button, column, row, scrollable, space, text};
-use iced::{Center, Element, Fill, Font, border};
+use iced::{Center, Element, Fill, Font};
 use rust_i18n::t;
 
 use crate::offline::{Offline, State};
@@ -179,11 +179,7 @@ fn cover_button(collection: &Collection) -> Element<'_, Message> {
             title: collection.title.clone(),
         }))
         .padding([8, 18])
-        .style(|_, status| {
-            let mut style = theme::flat_button(status, false);
-            style.border = border::rounded(18).color(theme::line()).width(1);
-            style
-        })
+        .style(|_, status| crate::buttons::outlined_style(status))
         .into()
 }
 
@@ -217,20 +213,11 @@ pub(crate) fn play_buttons(
     };
     let shuffle_order = order.clone();
     let play = pressable(
-        button(
-            text(t!("search.play"))
-                .size(14)
-                .color(theme::text_primary()),
-        ),
+        button(text(t!("search.play")).size(14)),
         has_songs.then_some(move || Message::PlayAll(shown(&order), false)),
     )
     .padding([8, 22])
-    .style(|_, status| {
-        let mut style = theme::flat_button(status, false);
-        style.background = Some(theme::accent().into());
-        style.border = border::rounded(18);
-        style
-    });
+    .style(|_, status| crate::buttons::accent_style(status));
     let shuffle = pressable(
         button(
             row![
@@ -247,11 +234,7 @@ pub(crate) fn play_buttons(
         has_songs.then_some(move || Message::PlayAll(shown(&shuffle_order), true)),
     )
     .padding([8, 18])
-    .style(|_, status| {
-        let mut style = theme::flat_button(status, false);
-        style.border = border::rounded(18).color(theme::line()).width(1);
-        style
-    });
+    .style(|_, status| crate::buttons::outlined_style(status));
     row![play, shuffle].spacing(10)
 }
 
@@ -306,11 +289,7 @@ pub(crate) fn download_button<'a>(
         message,
     )
     .padding([8, 18])
-    .style(|_, status| {
-        let mut style = theme::flat_button(status, false);
-        style.border = border::rounded(18).color(theme::line()).width(1);
-        style
-    })
+    .style(|_, status| crate::buttons::outlined_style(status))
     .into()
 }
 

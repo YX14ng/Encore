@@ -363,19 +363,17 @@ pub fn about(updater: &Updater) -> Element<'_, Message> {
     .into()
 }
 
-/// A round button of the banner; `main` is the accented one.
+/// A compact round button of the banner; `main` is the accented one.
 fn pill<'a>(label: String, event: Event, main: bool) -> Element<'a, Message> {
     button(text(label).size(13))
         .on_press(Message::Update(event))
-        .padding([6, 14])
+        .padding(crate::buttons::COMPACT_PADDING)
         .style(move |_, status| {
-            let mut style = theme::flat_button(status, false);
             if main {
-                style.background = Some(theme::accent().into());
+                crate::buttons::accent_style(status)
+            } else {
+                crate::buttons::outlined_style(status)
             }
-            style.text_color = theme::text_primary();
-            style.border = iced::border::rounded(16).color(theme::line()).width(1);
-            style
         })
         .into()
 }
