@@ -278,7 +278,7 @@ impl App {
                 }
                 return task;
             }
-            Message::AudioReady(index, path) => return self.start_online(index, path),
+            Message::AudioReady(index, id, path) => return self.start_online(index, &id, path),
             Message::Prefetched(id, path) => self.online.prefetched(id, path),
             Message::WarmedUp(id) => self.online.warmed_up(&id),
             Message::RadioLoaded(seed, songs) => {

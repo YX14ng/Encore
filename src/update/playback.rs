@@ -23,9 +23,10 @@ impl App {
     pub(crate) fn start_online(
         &mut self,
         index: usize,
+        id: &str,
         song: Result<crate::silence::SongFile, String>,
     ) -> Effect {
-        match self.online.audio_ready(index, song) {
+        match self.online.audio_ready(index, id, song) {
             crate::online::Ready::Started(track, prefetch) => {
                 self.failed_in_a_row = 0;
                 let started = self.song_started(track);
@@ -400,7 +401,7 @@ mod tests {
         let _ = app.online.play_queue(tracks, 0);
         let gone = || Err("ERROR: [youtube] x: Video unavailable".to_string());
 
-        let _ = app.start_online(0, gone());
+        let _ = app.start_online(0, "a", gone());
         let second = app.online.loading_track().map(|track| track.id.clone());
         assert!(
             second.as_deref().is_some_and(|id| id != "a"),
@@ -412,12 +413,12 @@ mod tests {
                 .expect("queued")
         };
         let at = index(&app, second.as_deref().expect("second"));
-        let _ = app.start_online(at, gone());
+        let _ = app.start_online(at, second.as_deref().expect("second"), gone());
         let third = app.online.loading_track().map(|track| track.id.clone());
         assert!(third.is_some() && third != second);
 
         let at = index(&app, third.as_deref().expect("third"));
-        let _ = app.start_online(at, gone());
+        let _ = app.start_online(at, third.as_deref().expect("third"), gone());
         assert!(
             app.online.loading_track().is_none(),
             "three in a row: no connection or yt-dlp broken, so it stops"
@@ -450,11 +451,40 @@ mod tests {
             .collect();
         let _ = app.online.play_queue(tracks, 0);
         app.online.set_paused(true);
-        let _ = app.start_online(0, Err("gone".to_string()));
+        let _ = app.start_online(0, "a", Err("gone".to_string()));
         assert!(
             app.online.loading_track().is_some(),
             "the next one downloads"
         );
         assert!(app.online.held(), "and stays paused once it comes");
+    }
+
+    #[test]
+    fn a_song_from_a_replaced_queue_is_not_taken_for_the_new_one() {
+        let mut app = App::starting(false);
+        let album = |ids: &[&str]| -> Vec<SearchTrack> {
+            ids.iter()
+                .map(|id| SearchTrack {
+                    artists: Vec::new(),
+                    id: (*id).to_string(),
+                    title: (*id).to_string(),
+                    artist: String::new(),
+                    album: String::new(),
+                    duration: 200,
+                    cover_url: None,
+                    entry: None,
+                })
+                .collect()
+        };
+        let _ = app.online.play_queue(album(&["a", "b"]), 0);
+        // Another album is played before the first one's song comes: its song is at 0 too.
+        let _ = app.online.play_queue(album(&["x", "y"]), 0);
+        let _ = app.start_online(0, "a", Err("gone".to_string()));
+        assert_eq!(
+            app.online.loading_track().map(|track| track.id.as_str()),
+            Some("x"),
+            "the new album's song still downloads"
+        );
+        assert_eq!(app.failed_in_a_row, 0, "nothing failed");
     }
 }

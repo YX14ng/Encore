@@ -294,18 +294,20 @@ impl Online {
             mixer.set_paused(true);
         }
         Effect::perform(
-            silence::song_file(id, self.source(), self.skip_silence),
-            move |song| Message::AudioReady(index, song),
+            silence::song_file(id.clone(), self.source(), self.skip_silence),
+            move |song| Message::AudioReady(index, id, song),
         )
     }
 
-    /// Starts the downloaded file. Returns the song that started, and prefetches the next one.
-    pub fn audio_ready(&mut self, index: usize, song: Result<SongFile, String>) -> Ready {
+    /// Starts the downloaded file of song `id`, which was at `index` of the queue. Returns the
+    /// song that started, and prefetches the next one.
+    pub fn audio_ready(&mut self, index: usize, id: &str, song: Result<SongFile, String>) -> Ready {
         let Some(track) = self.queue.get(index) else {
             playback_log::note(format!("ready #{index} ignored: not in the queue"));
             return Ready::Ignored;
         };
-        if self.loading.as_deref() != Some(track.id.as_str()) {
+        // The queue may have been replaced meanwhile, with another song at the same place.
+        if track.id != id || self.loading.as_deref() != Some(id) {
             // Another song was picked while this one was downloading.
             playback_log::note(format!(
                 "ready {} ignored: loading {:?}",

@@ -335,7 +335,8 @@ enum Message {
     /// The window to shrink into the mini player, and its size to go back to.
     MiniEntered(geometry::Size),
     PlayTop,
-    AudioReady(usize, Result<silence::SongFile, String>),
+    /// Song `.0` of the queue, with id `.1`, downloaded (or failed to).
+    AudioReady(usize, String, Result<silence::SongFile, String>),
     Prefetched(String, Result<silence::SongFile, String>),
     /// A song after the next one finished downloading ahead.
     WarmedUp(String),
