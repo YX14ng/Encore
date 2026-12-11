@@ -13,6 +13,8 @@ use std::sync::{Arc, LazyLock, Mutex, Weak};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
+use crate::yt_dlp;
+
 /// Audio formats yt-dlp may leave in the cache, in order of preference.
 pub(crate) const AUDIO_EXTENSIONS: [&str; 4] = ["webm", "opus", "m4a", "mp4"];
 
@@ -148,6 +150,7 @@ pub fn ytdlp_args(id: &str, dir: &Path, quality: Quality, cookies: Option<&Path>
         "--print".to_string(),
         "after_move:filepath".to_string(),
     ];
+    args.extend(yt_dlp::NETWORK_ARGS.map(str::to_string));
     if let Some(cookies) = cookies {
         args.push("--cookies".to_string());
         args.push(cookies.to_string_lossy().into_owned());
@@ -172,11 +175,11 @@ fn cookies_txt(header: &str, expires: u64) -> String {
     file
 }
 
-/// Writes the session for one yt-dlp run into a file only the user can read. The caller
-/// deletes it once yt-dlp is done.
-fn write_cookies(header: &str) -> Result<PathBuf, String> {
+/// Writes the session for one yt-dlp run into a file only the user can read, deleted once the
+/// file is dropped.
+fn write_cookies(header: &str) -> Result<yt_dlp::SecretFile, String> {
     static RUNS: AtomicU64 = AtomicU64::new(0);
-    let dir = crate::account::data_dir().join("yt-dlp");
+    let dir = yt_dlp::cookies_dir();
     crate::account::private_dir(&dir)?;
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let path = dir.join(format!("cookies-{}-{run}.txt", std::process::id()));
@@ -185,7 +188,7 @@ fn write_cookies(header: &str) -> Result<PathBuf, String> {
         .map_or(0, |since| since.as_secs());
     crate::platform::write_private(&path, cookies_txt(header, now + COOKIE_LIFETIME).as_bytes())
         .map_err(|error| t!("download.session_not_written", error = error).into_owned())?;
-    Ok(path)
+    Ok(yt_dlp::SecretFile::new(path))
 }
 
 /// The folder the user chose for downloads, if not the default one.
@@ -237,7 +240,8 @@ pub async fn video(id: String) -> Result<PathBuf, String> {
         return Ok(path);
     }
     let template = dir.join("%(id)s.%(ext)s");
-    let output = crate::platform::command("yt-dlp")
+    let mut command = crate::platform::command("yt-dlp");
+    command
         .args([
             "--no-config",
             "--no-playlist",
@@ -249,10 +253,9 @@ pub async fn video(id: String) -> Result<PathBuf, String> {
         .arg("-o")
         .arg(&template)
         .args(["--print", "after_move:filepath"])
-        .arg(format!("https://www.youtube.com/watch?v={id}"))
-        .output()
-        .await
-        .map_err(|error| t!("download.ytdlp_not_run", error = error).into_owned())?;
+        .args(yt_dlp::NETWORK_ARGS)
+        .arg(format!("https://www.youtube.com/watch?v={id}"));
+    let output = yt_dlp::output(command).await?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
     }
@@ -316,17 +319,18 @@ async fn audio_into(
         return Ok(path);
     }
 
+    // yt-dlp writes the cookies back when it ends; the session must not linger on disk.
     let cookies = cookie.map(write_cookies).transpose()?;
-    let output = crate::platform::command("yt-dlp")
-        .args(ytdlp_args(&id, &dir, quality, cookies.as_deref()))
-        .output()
-        .await;
-    if let Some(cookies) = &cookies {
-        // yt-dlp writes the cookies back when it ends; the session must not linger on disk.
-        let _ = std::fs::remove_file(cookies);
-    }
-    let output =
-        output.map_err(|error| t!("download.ytdlp_not_run", error = error).into_owned())?;
+    let mut command = crate::platform::command("yt-dlp");
+    command.args(ytdlp_args(
+        &id,
+        &dir,
+        quality,
+        cookies.as_ref().map(yt_dlp::SecretFile::path),
+    ));
+    let output = yt_dlp::output(command).await;
+    drop(cookies);
+    let output = output?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
     }

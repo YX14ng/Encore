@@ -166,26 +166,22 @@ pub async fn read_from_browser(browser: Browser) -> Result<String, ReadError> {
         .ok_or_else(|| ReadError::Failed(t!("account.home_not_set").into_owned()))?;
     let spec = browser.ytdlp_spec(&home).map_err(ReadError::Failed)?;
 
-    let dir = data_dir();
-    private_dir(&dir).map_err(ReadError::Failed)?;
-    let raw = dir.join("cookies-from-browser.txt");
+    private_dir(&data_dir()).map_err(ReadError::Failed)?;
+    // It has every cookie of the browser: what is needed is read, and it is deleted at once.
+    let raw = crate::yt_dlp::SecretFile::new(crate::yt_dlp::browser_cookies_file());
 
-    let output = crate::platform::command("yt-dlp")
+    let mut command = crate::platform::command("yt-dlp");
+    command
         .args(["--no-config", "--quiet", "--no-warnings", "--skip-download"])
         .args(["--cookies-from-browser", &spec])
         .arg("--cookies")
-        .arg(&raw)
-        .arg(PROBE_URL)
-        .output()
-        .await;
+        .arg(raw.path())
+        .arg(PROBE_URL);
+    let output = crate::yt_dlp::output(command).await;
+    let all = std::fs::read_to_string(raw.path());
+    drop(raw);
 
-    // The raw file has every cookie of the browser: read what is needed and delete it at once.
-    let all = std::fs::read_to_string(&raw);
-    let _ = std::fs::remove_file(&raw);
-
-    let output = output.map_err(|error| {
-        ReadError::Failed(t!("account.ytdlp_failed", error = error).into_owned())
-    })?;
+    let output = output.map_err(ReadError::Failed)?;
     if !output.status.success() {
         let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(ReadError::Failed(error));

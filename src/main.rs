@@ -90,6 +90,7 @@ mod visualizer;
 mod volume;
 mod wants;
 mod youtube;
+mod yt_dlp;
 mod yt_dlp_update;
 
 use std::fs;
@@ -115,6 +116,7 @@ fn main() -> iced::Result {
         std::process::exit(sign_in_window::run());
     }
     gpu::prefer_vulkan();
+    yt_dlp::forget_leftover_cookies();
     iced::application(
         || {
             let (app, effect) = App::boot();
