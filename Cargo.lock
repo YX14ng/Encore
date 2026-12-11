@@ -1423,6 +1423,7 @@ dependencies = [
  "rfd",
  "rust-i18n",
  "rustfft",
+ "rustix 1.1.6",
  "rustypipe",
  "serde",
  "serde_json",

@@ -49,6 +49,10 @@ soup3 = "0.5"
 webkit2gtk = { version = "2", features = ["v2_40"] }
 zbus = "5"
 
+# Who runs Encore, to tell the user's own Discord socket from one left by somebody else.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
 # The sign-in window (WebView2) and Discord's named pipe on Windows.
 [target.'cfg(windows)'.dependencies]
 tao = { version = "0.35", default-features = false, features = ["rwh_06"] }

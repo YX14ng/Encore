@@ -36,8 +36,19 @@ pub use std::os::unix::net::UnixStream as Pipe;
 /// Connects to the first Discord socket that answers.
 #[cfg(unix)]
 pub fn open() -> std::io::Result<Pipe> {
-    socket_candidates()
+    open_among(socket_candidates(), rustix::process::getuid().as_raw())
+}
+
+/// Connects to the first of `sockets` that answers and belongs to `user`. One of the folders
+/// looked in is `/tmp`, where anyone on the computer can leave a socket under Discord's name:
+/// Encore would tell it what plays and hand it the invites of a listen-together session.
+#[cfg(unix)]
+fn open_among(sockets: Vec<std::path::PathBuf>, user: u32) -> std::io::Result<Pipe> {
+    use std::os::unix::fs::MetadataExt;
+
+    sockets
         .into_iter()
+        .filter(|path| std::fs::metadata(path).is_ok_and(|socket| socket.uid() == user))
         .find_map(|path| Pipe::connect(path).ok())
         .ok_or_else(not_open)
 }
@@ -140,5 +151,26 @@ mod windows {
             })
             .map(|file| Pipe(Arc::new(file), Cell::new(None)))
             .ok_or_else(super::not_open)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_socket_of_the_user_is_talked_to() {
+        let dir = std::env::temp_dir().join(format!("encore-discord-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("folder");
+        let path = dir.join("discord-ipc-0");
+        let _listener = std::os::unix::net::UnixListener::bind(&path).expect("socket");
+        let me = rustix::process::getuid().as_raw();
+
+        assert!(open_among(vec![path.clone()], me).is_ok());
+        // The same socket, were it somebody else's.
+        assert!(open_among(vec![path.clone()], me + 1).is_err());
+        assert!(open_among(vec![dir.join("discord-ipc-1")], me).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
