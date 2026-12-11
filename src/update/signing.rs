@@ -69,6 +69,16 @@ impl App {
                 if session != self.sign_outs =>
             {
                 crate::notes::session("a library loaded after signing out was dropped");
+                // A sign-in saves its session before it loads the library, which may have
+                // been after the sign-out removed the one before: it goes again. Not when
+                // the user is signing in anew, whose session it would take.
+                if matches!(self.account, Account::SignedOut)
+                    && let Some(client) = self.online.client()
+                {
+                    return Effect::perform(library::sign_out(client), |()| {
+                        Message::Account(Event::SignedOut)
+                    });
+                }
             }
             Event::SignedIn(_, result) => {
                 if result.is_err() {
@@ -180,6 +190,24 @@ mod tests {
         // Signing in again after that works.
         let again = Event::SignedIn(app.sign_outs, Ok(LibraryData::default()));
         let _ = app.update(Message::Account(again));
+        assert!(matches!(app.account, Account::SignedIn(_)));
+    }
+
+    #[test]
+    fn the_session_a_late_sign_in_saved_is_removed_unless_a_new_one_is_in_use() {
+        let mut app = App::starting();
+        let before = app.sign_outs;
+        let _ = app.update(Message::Account(Event::SignOut));
+        let late = || Event::SignedIn(before, Ok(LibraryData::default()));
+
+        // Signed out: the sign-in that ended late may have saved its session after the
+        // sign-out removed the one before.
+        assert_eq!(app.account_event(late()).units(), 1, "it is removed again");
+
+        // Signed in anew: that session is the one in use, and stays.
+        let again = Event::SignedIn(app.sign_outs, Ok(LibraryData::default()));
+        let _ = app.update(Message::Account(again));
+        assert_eq!(app.account_event(late()).units(), 0);
         assert!(matches!(app.account, Account::SignedIn(_)));
     }
 }
