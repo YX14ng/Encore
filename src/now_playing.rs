@@ -71,6 +71,27 @@ impl App {
         Effect::none()
     }
 
+    /// The lyrics or queue button: shows or hides that panel. In a window too narrow for the
+    /// panel, the page opens on the same content instead, or closes if it already shows it.
+    pub(crate) fn toggle_panel(&mut self, panel: crate::layout::Panel) -> Effect {
+        if self.window.width >= crate::layout::LYRICS_MIN_WIDTH {
+            self.panel = (self.panel != Some(panel)).then_some(panel);
+            return Effect::none();
+        }
+        let tab = match panel {
+            crate::layout::Panel::Lyrics => Tab::Lyrics,
+            crate::layout::Panel::Queue => Tab::UpNext,
+        };
+        if self.page.is_some_and(|page| page.tab == tab) {
+            return self.close_page();
+        }
+        self.open_page();
+        if let Some(page) = &mut self.page {
+            page.tab = tab;
+        }
+        Effect::none()
+    }
+
     /// Opens the page (if it is not open) on the queue.
     pub(crate) fn open_page(&mut self) {
         if self.page.is_none() {
@@ -314,6 +335,33 @@ mod tests {
         assert_eq!(app.page.map(|page| page.tab), Some(Tab::Lyrics));
         let _ = app.now_playing_event(Event::Toggle);
         assert!(app.page.is_none());
+    }
+
+    #[test]
+    fn the_panel_buttons_open_the_page_when_the_panel_does_not_fit() {
+        use crate::layout::{LYRICS_MIN_WIDTH, Panel};
+        let mut app = App::new();
+        app.window.width = LYRICS_MIN_WIDTH;
+        app.panel = None;
+        let _ = app.toggle_panel(Panel::Queue);
+        assert_eq!(
+            app.panel,
+            Some(Panel::Queue),
+            "a wide window shows the panel"
+        );
+        assert!(app.page.is_none());
+
+        app.window.width = LYRICS_MIN_WIDTH - 1.0;
+        let _ = app.toggle_panel(Panel::Lyrics);
+        assert_eq!(app.page.map(|page| page.tab), Some(Tab::Lyrics));
+        let _ = app.toggle_panel(Panel::Queue);
+        assert_eq!(
+            app.page.map(|page| page.tab),
+            Some(Tab::UpNext),
+            "the tab changes"
+        );
+        let _ = app.toggle_panel(Panel::Queue);
+        assert!(app.page.is_none(), "pressed again, the page closes");
     }
 
     #[test]

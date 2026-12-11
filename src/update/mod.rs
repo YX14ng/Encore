@@ -145,9 +145,7 @@ impl App {
                 }
             }
             Message::ToggleSidebar => self.show_sidebar = !self.show_sidebar,
-            Message::TogglePanel(panel) => {
-                self.panel = (self.panel != Some(panel)).then_some(panel);
-            }
+            Message::TogglePanel(panel) => return self.toggle_panel(panel),
             Message::ToggleSection(section) => self.sidebar.toggle(section),
             Message::Select(item) => return self.select(item),
             Message::Rating(event) => return self.rating_event(event),
