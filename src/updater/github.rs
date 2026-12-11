@@ -106,8 +106,7 @@ pub fn parse(json: &str) -> Result<Release, String> {
 pub async fn latest() -> Result<Release, String> {
     let response = crate::http::client()
         .get(LATEST)
-        // GitHub asks every client to say who it is; nothing about the user goes with it.
-        .header(reqwest::header::USER_AGENT, format!("Encore/{CURRENT}"))
+        .header(reqwest::header::USER_AGENT, crate::http::USER_AGENT)
         .header(reqwest::header::ACCEPT, "application/vnd.github+json")
         .send()
         .await

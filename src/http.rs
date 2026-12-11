@@ -11,6 +11,10 @@ const CONNECT_TIME: Duration = Duration::from_secs(10);
 /// Time without a byte arriving before a request gives up; a long download that keeps
 /// arriving is fine.
 const QUIET_TIME: Duration = Duration::from_secs(30);
+/// Who is asking, for the services that want every client to say it (GitHub, SponsorBlock).
+/// Nothing about the user goes with it. Not on every request: the lyrics come from YouTube's
+/// own API, asked as its Android app.
+pub const USER_AGENT: &str = concat!("Encore/", env!("CARGO_PKG_VERSION"));
 
 /// The shared client. Cloning it is cheap: the clones share the connections.
 pub fn client() -> reqwest::Client {

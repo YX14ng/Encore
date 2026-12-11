@@ -8,7 +8,7 @@ use rust_i18n::t;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
-use super::github::{Asset, CURRENT, Release, Version};
+use super::github::{Asset, Release, Version};
 
 /// How Encore was installed, which decides how it updates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,7 +122,7 @@ async fn download(asset: &Asset) -> Result<PathBuf, String> {
     let path = dir.join(&asset.name);
     let mut response = crate::http::client()
         .get(&asset.url)
-        .header(reqwest::header::USER_AGENT, format!("Encore/{CURRENT}"))
+        .header(reqwest::header::USER_AGENT, crate::http::USER_AGENT)
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)

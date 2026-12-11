@@ -29,10 +29,7 @@ async fn fetch_bucket(prefix: &str) -> Result<Value, String> {
     let response = crate::http::client()
         .get(format!("{API_URL}/{prefix}"))
         .query(&[("categories", CATEGORIES)])
-        .header(
-            reqwest::header::USER_AGENT,
-            "Encore (desktop YouTube Music player)",
-        )
+        .header(reqwest::header::USER_AGENT, crate::http::USER_AGENT)
         .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
