@@ -32,27 +32,27 @@
   <screenshots>
     <screenshot type="default">
       <caption>The home screen, with the lyrics beside it</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/home.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The now playing page with synced lyrics</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/now-playing.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/now-playing.png</image>
     </screenshot>
     <screenshot>
       <caption>The full screen view with the visualizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/full-screen.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/full-screen.png</image>
     </screenshot>
     <screenshot>
       <caption>An album</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/album.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/album.png</image>
     </screenshot>
     <screenshot>
       <caption>An artist's page</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/artist.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/artist.png</image>
     </screenshot>
     <screenshot>
       <caption>Sound settings: output, quality and equalizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/sound.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/sound.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1">
@@ -71,6 +71,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="1.0.4" date="2026-12-11">
+      <description>
+        <p>The mouse's side buttons go back and forward through the screens, as in a browser, and so do Alt+← and Alt+→; Back first closes a menu or a dialog that is open. Starting Encore while it already runs shows the window of the one running instead of opening a second one, which would overwrite what the first one saves. While the first song of an album is still downloading, Pause is no longer ignored and "Add to queue" and "Play next" no longer replace the album. A cover that fails to download is asked for again after a while instead of many times a second. Moving the downloads folder leaves your own files in it alone. Skipping disliked songs no longer goes round for ever with repeat on, and a disliked song at the end of the queue gives way to autoplay. Signing out while the library is still loading no longer signs you back in. In Listen Together a guest follows a host that changes songs without rest at a pace, instead of downloading every one of them, and one address can no longer keep every waiting place of a host taken. Encore only talks to a Discord socket that is your own.</p>
+      </description>
+    </release>
     <release version="1.0.3" date="2026-12-11">
       <description>
         <p>Nothing changes on screen. The app no longer carries the sample songs its tests play, nor the folder of the computer it was built on, and its code is tidier inside: one way to run yt-dlp, one place for the shared look of headings and notes, and the message handler and the window's view split by subject.</p>
