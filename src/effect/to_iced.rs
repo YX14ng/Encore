@@ -5,7 +5,7 @@ use iced::advanced::widget::{Id, operate};
 use iced::widget::operation::{RelativeOffset, snap_to};
 use iced::{Rectangle, Task, window};
 
-use super::{Effect, ScrollId, WindowOp};
+use super::{Effect, Focus, ScrollId, WindowOp};
 use crate::Message;
 
 /// The iced task that does what `effect` asks.
@@ -23,6 +23,9 @@ pub fn into_task(effect: Effect) -> Task<Message> {
             };
             snap_to(id, RelativeOffset::START)
         }
+        Effect::Focus(Focus::Search) => iced::widget::operation::focus(crate::sidebar::SEARCH_ID),
+        Effect::Focus(Focus::Next) => iced::widget::operation::focus_next(),
+        Effect::Focus(Focus::Previous) => iced::widget::operation::focus_previous(),
         Effect::UnlessTyping(message) => operate(AnyFocused(false)).then(move |typing| {
             if typing {
                 Task::none()

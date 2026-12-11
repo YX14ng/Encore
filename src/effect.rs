@@ -28,6 +28,19 @@ pub enum Effect {
     ScrollToTop(ScrollId),
     /// Sends the message unless a text field has the focus.
     UnlessTyping(Box<Message>),
+    /// Moves the keyboard focus.
+    Focus(Focus),
+}
+
+/// Where the keyboard focus goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Focus {
+    /// The sidebar's search box.
+    Search,
+    /// The next text field, as Tab does in other apps.
+    Next,
+    /// The text field before.
+    Previous,
 }
 
 /// What the window is asked to do.
@@ -119,6 +132,7 @@ impl std::fmt::Debug for Effect {
             Self::CopyText(text) => f.debug_tuple("CopyText").field(text).finish(),
             Self::ScrollToTop(id) => f.debug_tuple("ScrollToTop").field(id).finish(),
             Self::UnlessTyping(message) => f.debug_tuple("UnlessTyping").field(message).finish(),
+            Self::Focus(focus) => f.debug_tuple("Focus").field(focus).finish(),
         }
     }
 }

@@ -315,8 +315,12 @@ fn suggestion_list(suggestions: &[String], highlighted: Option<usize>) -> Elemen
 }
 
 /// The search field: typing updates the query and Enter runs the search.
+/// The search box, which Ctrl+F and / put the focus in.
+pub const SEARCH_ID: &str = "search";
+
 fn search_box(query: &str) -> Element<'_, Message> {
     let input = text_input(&t!("sidebar.search"), query)
+        .id(SEARCH_ID)
         .on_input(Message::SearchChanged)
         .on_submit(Message::Search)
         .padding(0)

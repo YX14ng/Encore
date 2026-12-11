@@ -1,10 +1,12 @@
 //! The player's keyboard shortcuts: ↑ and ↓ turn the volume by the mouse wheel's step, ← and →
-//! go back or forward five seconds, and Space plays or pauses. Keys a text field takes (← and
-//! → while typing a search) never reach them, and while search suggestions show, ↑ and ↓ go
-//! through those instead. ↑ and ↓ leave the volume alone while a text field has the focus.
+//! go back or forward five seconds, Space plays or pauses, Ctrl+→ and Ctrl+← go to the next or
+//! previous song, M mutes, F11 goes full screen, Ctrl+F and / go to the search box, and Tab and
+//! Shift+Tab move between text fields. Keys a text field takes (← and → or letters while typing
+//! a search) never reach them, and while search suggestions show, ↑ and ↓ go through those
+//! instead. ↑ and ↓ leave the volume alone while a text field has the focus.
 
-use crate::effect::Effect;
-use iced::keyboard::{self, Key, key::Named};
+use crate::effect::{Effect, Focus};
+use iced::keyboard::{self, Key, Modifiers, key::Named};
 
 use crate::{App, Message, volume};
 
@@ -20,25 +22,65 @@ pub enum Shortcut {
     PlayPause,
     /// ↑ or ↓ with no text field focused: turns the volume this many notches.
     Volume(i32),
+    Next,
+    Previous,
+    Mute,
+    FullScreen,
+    FocusSearch,
+    FocusNext,
+    FocusPrevious,
 }
 
-/// The shortcut of a key press with no modifier held, if it is one.
+/// The shortcut of a key press, if it is one.
 pub fn from_key(event: keyboard::Event) -> Option<Message> {
     let keyboard::Event::KeyPressed { key, modifiers, .. } = event else {
         return None;
     };
-    if !modifiers.is_empty() {
+    let shortcut = if modifiers.is_empty() {
+        plain(&key)?
+    } else if modifiers == Modifiers::CTRL {
+        with_ctrl(&key)?
+    } else if modifiers == Modifiers::SHIFT {
+        with_shift(&key)?
+    } else {
         return None;
-    }
-    let shortcut = match key {
+    };
+    Some(Message::Shortcut(shortcut))
+}
+
+fn plain(key: &Key) -> Option<Shortcut> {
+    let shortcut = match key.as_ref() {
         Key::Named(Named::ArrowUp) => Shortcut::VolumeUp,
         Key::Named(Named::ArrowDown) => Shortcut::VolumeDown,
         Key::Named(Named::ArrowLeft) => Shortcut::Back,
         Key::Named(Named::ArrowRight) => Shortcut::Forward,
         Key::Named(Named::Space) => Shortcut::PlayPause,
+        Key::Named(Named::F11) => Shortcut::FullScreen,
+        Key::Named(Named::Tab) => Shortcut::FocusNext,
+        Key::Character("/") => Shortcut::FocusSearch,
+        Key::Character(letter) if letter.eq_ignore_ascii_case("m") => Shortcut::Mute,
         _ => return None,
     };
-    Some(Message::Shortcut(shortcut))
+    Some(shortcut)
+}
+
+fn with_ctrl(key: &Key) -> Option<Shortcut> {
+    let shortcut = match key.as_ref() {
+        Key::Named(Named::ArrowRight) => Shortcut::Next,
+        Key::Named(Named::ArrowLeft) => Shortcut::Previous,
+        Key::Character(letter) if letter.eq_ignore_ascii_case("f") => Shortcut::FocusSearch,
+        _ => return None,
+    };
+    Some(shortcut)
+}
+
+/// Shift+Tab, and / where the keyboard needs Shift for it (German, Spanish).
+fn with_shift(key: &Key) -> Option<Shortcut> {
+    match key.as_ref() {
+        Key::Named(Named::Tab) => Some(Shortcut::FocusPrevious),
+        Key::Character("/") => Some(Shortcut::FocusSearch),
+        _ => None,
+    }
 }
 
 impl App {
@@ -52,6 +94,17 @@ impl App {
             Shortcut::Back => self.jump(-SEEK_SECONDS),
             Shortcut::Forward => self.jump(SEEK_SECONDS),
             Shortcut::PlayPause => return self.handle(Message::TogglePlay),
+            Shortcut::Next => return self.handle(Message::Next),
+            Shortcut::Previous => return self.handle(Message::Previous),
+            Shortcut::Mute => return self.handle(Message::ToggleMute),
+            Shortcut::FullScreen => return self.handle(Message::ToggleImmersive),
+            Shortcut::FocusSearch => {
+                // The search box is in the sidebar.
+                self.show_sidebar = true;
+                return Effect::Focus(Focus::Search);
+            }
+            Shortcut::FocusNext => return Effect::Focus(Focus::Next),
+            Shortcut::FocusPrevious => return Effect::Focus(Focus::Previous),
         }
         Effect::none()
     }
@@ -125,6 +178,55 @@ mod tests {
         ));
         assert!(from_key(press(Key::Named(Named::ArrowUp), keyboard::Modifiers::CTRL)).is_none());
         assert!(from_key(press(Key::Character("a".into()), plain)).is_none());
+    }
+
+    #[test]
+    fn songs_mute_full_screen_and_focus_have_keys() {
+        let shortcut = |key: Key, modifiers| match from_key(press(key, modifiers)) {
+            Some(Message::Shortcut(shortcut)) => Some(shortcut),
+            _ => None,
+        };
+        let (plain, ctrl, shift) = (Modifiers::empty(), Modifiers::CTRL, Modifiers::SHIFT);
+        let right = || Key::Named(Named::ArrowRight);
+        assert_eq!(shortcut(right(), ctrl), Some(Shortcut::Next));
+        assert_eq!(
+            shortcut(Key::Named(Named::ArrowLeft), ctrl),
+            Some(Shortcut::Previous)
+        );
+        assert_eq!(
+            shortcut(Key::Character("M".into()), plain),
+            Some(Shortcut::Mute)
+        );
+        assert_eq!(
+            shortcut(Key::Named(Named::F11), plain),
+            Some(Shortcut::FullScreen)
+        );
+        assert_eq!(
+            shortcut(Key::Character("f".into()), ctrl),
+            Some(Shortcut::FocusSearch)
+        );
+        assert_eq!(
+            shortcut(Key::Character("/".into()), shift),
+            Some(Shortcut::FocusSearch)
+        );
+        assert_eq!(
+            shortcut(Key::Named(Named::Tab), plain),
+            Some(Shortcut::FocusNext)
+        );
+        assert_eq!(
+            shortcut(Key::Named(Named::Tab), shift),
+            Some(Shortcut::FocusPrevious)
+        );
+        assert_eq!(shortcut(right(), ctrl | shift), None);
+    }
+
+    #[test]
+    fn ctrl_f_shows_the_sidebar_and_puts_the_focus_in_the_search_box() {
+        let mut app = App::new();
+        app.show_sidebar = false;
+        let effect = app.shortcut(Shortcut::FocusSearch);
+        assert!(app.show_sidebar);
+        assert!(matches!(effect, Effect::Focus(Focus::Search)));
     }
 
     #[test]
