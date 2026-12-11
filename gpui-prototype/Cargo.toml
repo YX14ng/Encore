@@ -1,0 +1,28 @@
+# A prototype of Encore's window in GPUI 0.3.0 (Zed's own release of its UI framework), drawn
+# with the made-up sample songs of assets/mock. It plays nothing: it is there to compare GPUI's
+# look, size and behavior with the iced Encore.
+[package]
+name = "encore-gpui-prototype"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+# Its own crate, not part of Encore's build.
+[workspace]
+
+[dependencies]
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["wayland", "x11"] }
+anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+smallvec = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["wayland", "x11", "test-support"] }
+gpui_renderer_wgpu = "=0.3.0"
+
+[profile.release]
+strip = true
