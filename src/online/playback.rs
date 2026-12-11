@@ -548,6 +548,34 @@ mod tests {
     }
 
     #[test]
+    fn a_cover_that_fails_is_not_asked_for_again_at_once() {
+        let mut online = Online::new(&AudioSettings::default());
+        let cover = "https://lh3.googleusercontent.com/cover".to_string();
+        let mut song = track("aaaaaaaaaaa");
+        song.cover_url = Some(cover.clone());
+        let _ = online.play_queue(vec![song], 0);
+
+        // The queue's cover is asked for once, however many messages come.
+        assert_eq!(online.fetch_queue_covers().units(), 1);
+        assert_eq!(online.fetch_queue_covers().units(), 0);
+
+        // It fails (no connection): the next messages do not ask again...
+        assert!(!online.image_fetched(cover.clone(), Err("offline".to_string())));
+        assert_eq!(online.fetch_queue_covers().units(), 0);
+        assert_eq!(online.fetch_images(vec![cover.clone()]).units(), 0);
+
+        // ...until its wait is over.
+        online
+            .failed_images
+            .insert(cover.clone(), std::time::Instant::now());
+        assert_eq!(online.fetch_queue_covers().units(), 1);
+
+        // Asking for it by name (its bytes went missing) does not wait.
+        let _ = online.image_fetched(cover.clone(), Err("offline".to_string()));
+        assert_eq!(online.refetch_images(vec![cover]).units(), 1);
+    }
+
+    #[test]
     fn only_the_last_answers_show() {
         let mut online = Online::new(&AudioSettings::default());
         online.searches = 2;

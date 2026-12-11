@@ -36,6 +36,9 @@ pub enum Poll {
     NotOpened,
 }
 
+/// How long an image whose download failed waits before it is asked for again.
+const IMAGE_RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// The online half of the app.
 pub struct Online {
     client: Option<RustyPipe>,
@@ -62,6 +65,9 @@ pub struct Online {
     /// `image_bytes` reads them for the few uses that need the bytes.
     images: HashMap<String, crate::picture::Picture>,
     requested_images: HashSet<String>,
+    /// Images whose download failed, and when each may be asked for again. Without the wait
+    /// a cover that fails would be asked for again with every message, for ever.
+    failed_images: HashMap<String, std::time::Instant>,
     /// The large cover of the song playing, asked for once it starts. Only this one is kept
     /// large; the previous song's is dropped.
     large_cover: Option<String>,
@@ -127,6 +133,7 @@ impl Online {
             searches: 0,
             images: HashMap::new(),
             requested_images: HashSet::new(),
+            failed_images: HashMap::new(),
             large_cover: None,
             queue: Queue::default(),
             shuffle: settings.shuffle,
@@ -280,14 +287,18 @@ impl Online {
     pub fn refetch_images(&mut self, urls: Vec<String>) -> Effect {
         for url in &urls {
             self.requested_images.remove(url);
+            self.failed_images.remove(url);
         }
         self.fetch_images(urls)
     }
 
-    /// Downloads images that were not asked for yet.
+    /// Downloads images that were not asked for yet. One that failed lately waits its turn.
     pub fn fetch_images(&mut self, urls: Vec<String>) -> Effect {
+        let now = std::time::Instant::now();
+        self.failed_images.retain(|_, retry_at| *retry_at > now);
         let tasks: Vec<_> = urls
             .into_iter()
+            .filter(|url| !self.failed_images.contains_key(url))
             .filter(|url| self.requested_images.insert(url.clone()))
             .map(|url| {
                 Effect::perform(download::bytes(url.clone()), move |bytes| {
@@ -302,6 +313,8 @@ impl Online {
     pub fn image_fetched(&mut self, url: String, bytes: Result<Vec<u8>, String>) -> bool {
         let Ok(bytes) = bytes else {
             self.requested_images.remove(&url);
+            self.failed_images
+                .insert(url, std::time::Instant::now() + IMAGE_RETRY_AFTER);
             return false;
         };
         let playing = self
