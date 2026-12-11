@@ -13,6 +13,7 @@ mod audio_settings;
 mod audio_view;
 mod backdrop;
 mod browse;
+mod cache_limit;
 mod clock;
 mod collection;
 mod color;
@@ -117,6 +118,7 @@ fn main() -> iced::Result {
     }
     gpu::prefer_vulkan();
     yt_dlp::forget_leftover_cookies();
+    cache_limit::trim();
     iced::application(
         || {
             let (app, effect) = App::boot();

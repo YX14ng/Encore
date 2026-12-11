@@ -123,10 +123,23 @@ pub fn find_cached(dir: &Path, id: &str) -> Option<PathBuf> {
 }
 
 /// Where image `url` is kept once downloaded.
-fn image_cache_path(url: &str) -> PathBuf {
+pub fn image_cache_path(url: &str) -> PathBuf {
     cache_dir()
         .join("images")
         .join(crate::offline::image_file_name(url))
+}
+
+/// The caches, each with the most it may take on disk.
+pub fn caches() -> Vec<(PathBuf, u64)> {
+    const GIB: u64 = 1024 * 1024 * 1024;
+    let audio = |quality: Quality, limit| (cache_dir().join(quality.cache_folder()), limit);
+    vec![
+        audio(Quality::Low, GIB),
+        audio(Quality::Normal, 2 * GIB),
+        audio(Quality::High, 2 * GIB),
+        (cache_dir().join("video"), GIB),
+        (cache_dir().join("images"), GIB / 4),
+    ]
 }
 
 /// An image downloaded before, read from the disk cache.
@@ -316,6 +329,7 @@ async fn audio_into(
     let lock = one_at_a_time(dir.join(&id));
     let _turn = lock.lock().await;
     if let Some(path) = find_cached(&dir, &id) {
+        crate::cache_limit::mark_used(&path);
         return Ok(path);
     }
 

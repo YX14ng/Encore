@@ -69,9 +69,7 @@ impl Song {
             cover,
             // Covers are kept on disk once downloaded (see `download::bytes`).
             art_url: track.cover_url.as_deref().map(|url| {
-                let path = crate::download::cache_dir()
-                    .join("images")
-                    .join(crate::offline::image_file_name(url));
+                let path = crate::download::image_cache_path(url);
                 format!("file://{}", path.display())
             }),
         }
