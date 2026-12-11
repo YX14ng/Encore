@@ -93,7 +93,7 @@ impl Disliked {
     }
 
     /// Records `rating` of song `id`; returns whether the list changed.
-    fn set(&mut self, id: &str, rating: Rating) -> bool {
+    pub(crate) fn set(&mut self, id: &str, rating: Rating) -> bool {
         if rating == Rating::Dislike {
             self.0.insert(id.to_string())
         } else {
@@ -125,17 +125,36 @@ pub async fn set(rp: RustyPipe, id: String, rating: Rating) -> Result<(), String
         .map_err(|error| t!("rating.not_json", error = error).into_owned())
 }
 
+/// What a song that just started does about being disliked.
+pub(crate) enum Skip {
+    /// It plays: it is not disliked, or disliked songs are not skipped.
+    No,
+    /// It is skipped: the task plays the next one.
+    Next(Effect),
+    /// It is disliked, but the queue leads nowhere else: it is its last song, or every song
+    /// it goes round to was skipped already. It shows, paused.
+    Stay,
+}
+
 impl App {
-    /// Lights the buttons for `track`, which just started. With the plugin on, a song
-    /// disliked before is skipped instead: the returned task plays the next one.
-    pub(crate) fn show_rating(&mut self, track: &SearchTrack) -> Option<Effect> {
+    /// Lights the buttons for `track`, which just started, and says whether it is skipped
+    /// (with the plugin on, a song disliked before is).
+    pub(crate) fn show_rating(&mut self, track: &SearchTrack) -> Skip {
         self.rating = self.rating_of(&track.id);
-        (self.rating == Rating::Dislike && self.plugins.skip_disliked).then(|| {
-            Effect::batch([
-                self.handle(Message::Next),
-                self.show_toast(t!("rating.skipped", title = track.title).into_owned()),
-            ])
-        })
+        if self.rating != Rating::Dislike || !self.plugins.skip_disliked {
+            self.skipped.clear();
+            return Skip::No;
+        }
+        let wrap = self.sound.settings.repeat != crate::queue::Repeat::Off;
+        let somewhere_to_go = self.online.next_index(wrap).is_some();
+        if !somewhere_to_go || !self.skipped.insert(track.id.clone()) {
+            self.skipped.clear();
+            return Skip::Stay;
+        }
+        Skip::Next(Effect::batch([
+            self.handle(Message::Next),
+            self.show_toast(t!("rating.skipped", title = track.title).into_owned()),
+        ]))
     }
 
     pub(crate) fn rating_of(&self, id: &str) -> Rating {

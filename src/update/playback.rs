@@ -7,6 +7,7 @@ use rust_i18n::t;
 use crate::clock::Playback;
 use crate::lyrics::Lyrics;
 use crate::queue::Repeat;
+use crate::rating::Skip;
 use crate::song::Song;
 use crate::youtube::SearchTrack;
 
@@ -108,9 +109,11 @@ impl App {
     /// Shows a song that just started (by itself or by crossfading into it): the player bar,
     /// the background and the lyrics, and tells Last.fm.
     pub(super) fn song_started(&mut self, track: SearchTrack) -> Effect {
-        if let Some(skip) = self.show_rating(&track) {
-            return skip;
-        }
+        let stay_paused = match self.show_rating(&track) {
+            Skip::Next(next) => return next,
+            Skip::Stay => true,
+            Skip::No => false,
+        };
         let cover = track
             .cover_url
             .as_deref()
@@ -133,8 +136,11 @@ impl App {
         self.playback = Playback {
             elapsed: 0,
             duration,
-            is_playing: true,
+            is_playing: !stay_paused,
         };
+        if stay_paused {
+            self.online.set_paused(true);
+        }
         self.words.lyrics = Lyrics::Loading;
         self.words.romanized = None;
         self.forget_translation();
@@ -409,6 +415,66 @@ mod tests {
             "it stops on the last song that failed"
         );
         assert_eq!(Some(app.now_playing.title.as_str()), third.as_deref());
+        assert!(!app.playback.is_playing);
+    }
+
+    fn song(id: &str) -> SearchTrack {
+        SearchTrack {
+            artists: Vec::new(),
+            id: id.to_string(),
+            title: id.to_string(),
+            artist: String::new(),
+            album: String::new(),
+            duration: 200,
+            cover_url: None,
+            entry: None,
+        }
+    }
+
+    #[test]
+    fn a_queue_of_disliked_songs_stops_instead_of_going_round_for_ever() {
+        use crate::rating::Rating;
+
+        let mut app = App::starting();
+        assert!(app.plugins.skip_disliked);
+        app.sound.settings.repeat = Repeat::All;
+        let (first, second) = (song("aaaaaaaaaaa"), song("bbbbbbbbbbb"));
+        app.disliked.set(&first.id, Rating::Dislike);
+        app.disliked.set(&second.id, Rating::Dislike);
+        let _ = app
+            .online
+            .play_queue(vec![first.clone(), second.clone()], 0);
+
+        // Each one is skipped once...
+        app.online.stop_at(0);
+        assert!(matches!(app.show_rating(&first), Skip::Next(_)));
+        app.online.stop_at(1);
+        assert!(matches!(app.show_rating(&second), Skip::Next(_)));
+        // ...and back at the first, the queue has nowhere else to go.
+        app.online.stop_at(0);
+        let _ = app.song_started(first.clone());
+        assert_eq!(app.now_playing.title, first.title, "it shows");
+        assert!(!app.playback.is_playing, "paused");
+
+        // A song that plays starts the count again.
+        let liked = song("ccccccccccc");
+        assert!(matches!(app.show_rating(&liked), Skip::No));
+        assert!(matches!(app.show_rating(&first), Skip::Next(_)));
+    }
+
+    #[test]
+    fn a_disliked_last_song_shows_paused_instead_of_playing_unseen() {
+        use crate::rating::Rating;
+
+        let mut app = App::starting();
+        app.sound.settings.repeat = Repeat::Off;
+        let (first, last) = (song("aaaaaaaaaaa"), song("bbbbbbbbbbb"));
+        app.disliked.set(&last.id, Rating::Dislike);
+        let _ = app.online.play_queue(vec![first, last.clone()], 0);
+        app.online.stop_at(1);
+
+        let _ = app.song_started(last.clone());
+        assert_eq!(app.now_playing.title, last.title);
         assert!(!app.playback.is_playing);
     }
 
