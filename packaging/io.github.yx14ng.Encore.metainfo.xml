@@ -32,27 +32,27 @@
   <screenshots>
     <screenshot type="default">
       <caption>The home screen, with the lyrics beside it</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.2/docs/screenshots/home.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The now playing page with synced lyrics</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.2/docs/screenshots/now-playing.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/now-playing.png</image>
     </screenshot>
     <screenshot>
       <caption>The full screen view with the visualizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.2/docs/screenshots/full-screen.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/full-screen.png</image>
     </screenshot>
     <screenshot>
       <caption>An album</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.2/docs/screenshots/album.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/album.png</image>
     </screenshot>
     <screenshot>
       <caption>An artist's page</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.2/docs/screenshots/artist.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/artist.png</image>
     </screenshot>
     <screenshot>
       <caption>Sound settings: output, quality and equalizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.2/docs/screenshots/sound.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.3/docs/screenshots/sound.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1">
@@ -71,6 +71,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="1.0.3" date="2026-12-11">
+      <description>
+        <p>Nothing changes on screen. The app no longer carries the sample songs its tests play, nor the folder of the computer it was built on, and its code is tidier inside: one way to run yt-dlp, one place for the shared look of headings and notes, and the message handler and the window's view split by subject.</p>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-11">
       <description>
         <p>Every button that shows only an icon names itself in a tooltip, and titles too long for their row end in an ellipsis instead of being cut mid-letter. New keys: Ctrl+→ and Ctrl+← for the next and previous song, M to mute, F11 for full screen, Ctrl+F or / to search, and Tab to move between text fields. In a narrow window the lyrics and queue buttons open the now playing page, long album titles stay readable and the home greeting takes less room. A page that fails to load says so and offers to try again. Buttons look the same on every screen and stay readable on a light accent color, and Listen Together refusals come in the guest's language.</p>
