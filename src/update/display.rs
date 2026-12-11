@@ -115,7 +115,7 @@ impl App {
     }
 
     /// Puts a cover's blurred background behind the home greeting and its color on the accent.
-    pub(super) fn set_cover_looks(&mut self, (backdrop, color): crate::CoverLooks) {
+    pub(crate) fn set_cover_looks(&mut self, (backdrop, color): crate::CoverLooks) {
         self.looks.backdrop = backdrop;
         self.looks.cover_color = color;
         self.apply_appearance();

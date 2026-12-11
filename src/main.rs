@@ -45,6 +45,7 @@ mod lyrics_translation;
 mod media_keys;
 mod mini_player;
 mod mixer;
+#[cfg(test)]
 mod mock;
 mod navigation;
 mod notes;
@@ -98,8 +99,6 @@ mod youtube;
 mod yt_dlp;
 mod yt_dlp_update;
 
-use std::fs;
-
 use crate::effect::Effect;
 use iced::Theme;
 use iced::time::Instant;
@@ -107,7 +106,6 @@ use iced::time::Instant;
 use clock::Playback;
 use library::{Account, Shelf};
 use lyrics::Lyrics;
-use mock::{Card, Playlist, Track};
 use offline::Offline;
 use online::Online;
 use search::Filter;
@@ -186,7 +184,8 @@ fn main_window_found() -> Effect {
 
 /// Everything the app remembers between frames.
 struct App {
-    /// The sample songs (tests).
+    /// The sample songs and pictures the tests show.
+    #[cfg(test)]
     demo: mock::Demo,
     /// The theme and what the playing song's cover lends the window.
     looks: themes::Looks,
@@ -205,9 +204,6 @@ struct App {
     panel: Option<layout::Panel>,
     /// The listen-together session, if any.
     together: together::Together,
-    playlists: Vec<Playlist>,
-    recents: Vec<Card>,
-    mixes: Vec<Card>,
     /// How the user rated the playing song on YouTube Music.
     rating: rating::Rating,
     /// The songs disliked in Encore, skipped when they come up again.
@@ -469,32 +465,17 @@ impl App {
         )
     }
 
+    #[cfg(not(test))]
     fn new() -> Self {
-        // Tests start on a sample song, so their screens have something to show.
-        Self::starting(cfg!(test))
+        Self::starting()
     }
 
-    /// The app at start: with nothing playing, or (`samples`) on the first sample song, which
-    /// plays on its own clock.
-    fn starting(samples: bool) -> Self {
+    /// The app at start, with nothing playing.
+    fn starting() -> Self {
         // The language comes first: the YouTube client below asks in it.
         let appearance = themes::Appearance::load();
         i18n::apply(appearance.language.as_deref());
-        let tracks = mock::parse_tracks(include_str!("../assets/mock/tracks.tsv"));
-        let first = tracks.first().expect("tracks.tsv lists at least one track");
         let (themes, theme_errors) = themes::load_all();
-        let (duration, elapsed, (backdrop, cover_color), lyrics, now_playing) = if samples {
-            (
-                first.duration,
-                93,
-                load_cover(first),
-                load_lyrics(first),
-                Song::from_mock(first),
-            )
-        } else {
-            (0, 0, (None, None), Lyrics::Idle, Song::nothing())
-        };
-        let first_line = lyrics::current_line(lyrics.synced(), elapsed * 1000).unwrap_or(0);
         let now = Instant::now();
         let audio_settings = audio_settings::AudioSettings::load();
         // Downloads live where the user chose, read before the downloads themselves are.
@@ -503,13 +484,10 @@ impl App {
         }
 
         Self {
-            playlists: mock::parse_playlists(include_str!("../assets/mock/playlists.tsv")),
-            recents: mock::parse_cards(include_str!("../assets/mock/recents.tsv")),
-            mixes: mock::parse_cards(include_str!("../assets/mock/mixes.tsv")),
             sidebar: SidebarState::new(),
             playback: Playback {
-                elapsed,
-                duration,
+                elapsed: 0,
+                duration: 0,
                 is_playing: false,
             },
             show_sidebar: true,
@@ -528,17 +506,14 @@ impl App {
             renewal: renewal::Renewal::default(),
             screen: Screen::Home,
             online: Online::new(&audio_settings),
-            demo: mock::Demo {
-                tracks,
-                current: 0,
-                on: samples,
-            },
+            #[cfg(test)]
+            demo: mock::Demo::off(),
             looks: themes::Looks {
                 appearance,
                 themes,
                 theme_errors,
-                cover_color,
-                backdrop,
+                cover_color: None,
+                backdrop: None,
             },
             window: layout::WindowState {
                 width: 1280.0,
@@ -548,15 +523,15 @@ impl App {
                 mini: None,
             },
             words: update::lyric_scroll::Words {
-                lyrics,
+                lyrics: Lyrics::Idle,
                 romanized: None,
                 translation: None,
                 translated: None,
-                scroll: lyrics::scroll_animation(first_line as f32),
+                scroll: lyrics::scroll_animation(0.0),
                 browse: None,
             },
             nav: navigation::Nav::default(),
-            now_playing,
+            now_playing: Song::nothing(),
             account: Account::SignedOut,
             cookie_path: String::new(),
             offline: Offline::load(),
@@ -592,12 +567,6 @@ impl App {
     }
 }
 
-/// Reads the sample track's cover from disk: blurred for the home background, and its most
-/// colorful color for the accent.
-fn load_cover(track: &Track) -> CoverLooks {
-    cover_looks(fs::read(mock::cover_path(&track.cover)).ok().as_deref())
-}
-
 /// What a cover gives the interface: the blurred background and the accent color.
 /// The blurred background and the accent color of a cover.
 type CoverLooks = (Option<crate::picture::Picture>, Option<color::Rgba>);
@@ -610,15 +579,4 @@ fn cover_looks(bytes: Option<&[u8]>) -> CoverLooks {
         ),
         None => (None, None),
     }
-}
-
-/// Reads and parses the track's lyrics. A track without lyrics, or with a file that cannot be
-/// read, gets no lines.
-fn load_lyrics(track: &Track) -> Lyrics {
-    let Some(file) = &track.lyrics else {
-        return Lyrics::Missing;
-    };
-    fs::read_to_string(mock::lyrics_path(file))
-        .map(|text| Lyrics::Synced(lyrics::parse_lrc(&text)))
-        .unwrap_or(Lyrics::Missing)
 }

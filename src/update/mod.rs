@@ -119,7 +119,7 @@ impl App {
                         Poll::NotOpened => return self.song_not_opened(),
                         Poll::Waiting => {}
                     }
-                } else if self.demo.on {
+                } else if self.sampling() {
                     self.playback.tick();
                 }
                 self.follow_lyrics();
@@ -158,8 +158,8 @@ impl App {
                 if self.online.is_active() {
                     return self.play_next_online();
                 }
-                if self.demo.on {
-                    self.next_track();
+                if self.sampling() {
+                    self.next_sample();
                 }
             }
             Message::WindowResized(size) => {

@@ -6,7 +6,6 @@ use iced::widget::{Column, button, column, container, row, scrollable, space, te
 use iced::{Element, Fill, border};
 use rust_i18n::t;
 
-use crate::mock::Playlist;
 use crate::profile::Profile;
 use crate::youtube::Tile;
 use crate::{Message, theme};
@@ -166,7 +165,6 @@ const PLAYLIST_ACTIONS: [Entry; 2] = [
 /// The search box and the three foldable sections, with the selected entry highlighted.
 pub fn view<'a>(
     state: &'a SidebarState,
-    playlists: &'a [Playlist],
     query: &'a str,
     suggestions: &'a [String],
     highlighted: Option<usize>,
@@ -202,42 +200,39 @@ pub fn view<'a>(
     ));
     if state.is_open(Section::Playlists) {
         content = content.push(entries(&PLAYLIST_ACTIONS, selected));
-        match account.playlists {
-            // Signed in: the user's own playlists.
-            Some(user_playlists) => {
-                for (index, playlist) in user_playlists.iter().enumerate() {
-                    let glyph: Element<'a, Message> = match account
-                        .covers
-                        .get(crate::playlists::edit::bare_id(&playlist.id))
-                    {
-                        Some(cover) => iced::widget::image(cover.clone())
-                            .width(18)
-                            .height(18)
-                            .content_fit(iced::ContentFit::Cover)
-                            .border_radius(4)
-                            .into(),
-                        None => theme::icon(
-                            include_bytes!("../assets/icons/queue.svg"),
-                            theme::accent(),
-                            18.0,
-                        )
-                        .into(),
-                    };
-                    let item = NavItem::Playlist(index);
-                    content = content.push(nav_button(glyph, &playlist.title, item, selected));
-                }
-            }
-            // Signed out: the sample playlists.
-            None => {
-                for (index, playlist) in playlists.iter().enumerate() {
-                    let item = NavItem::Playlist(index);
-                    let swatch = container(space()).width(18).height(18).style(move |_| {
-                        container::background(iced::Color::from(playlist.color))
-                            .border(border::rounded(4))
-                    });
-                    content =
-                        content.push(nav_button(swatch.into(), &playlist.name, item, selected));
-                }
+        // Signed in: the user's own playlists.
+        let own = account.playlists.unwrap_or_default();
+        for (index, playlist) in own.iter().enumerate() {
+            let glyph: Element<'a, Message> = match account
+                .covers
+                .get(crate::playlists::edit::bare_id(&playlist.id))
+            {
+                Some(cover) => iced::widget::image(cover.clone())
+                    .width(18)
+                    .height(18)
+                    .content_fit(iced::ContentFit::Cover)
+                    .border_radius(4)
+                    .into(),
+                None => theme::icon(
+                    include_bytes!("../assets/icons/queue.svg"),
+                    theme::accent(),
+                    18.0,
+                )
+                .into(),
+            };
+            let item = NavItem::Playlist(index);
+            content = content.push(nav_button(glyph, &playlist.title, item, selected));
+        }
+        // Signed out: the sample ones, in tests.
+        #[cfg(test)]
+        if account.playlists.is_none() {
+            for (index, playlist) in account.samples.iter().enumerate() {
+                let item = NavItem::Playlist(index);
+                let swatch = container(space()).width(18).height(18).style(move |_| {
+                    container::background(iced::Color::from(playlist.color))
+                        .border(border::rounded(4))
+                });
+                content = content.push(nav_button(swatch.into(), &playlist.name, item, selected));
             }
         }
     }
@@ -286,6 +281,9 @@ pub struct SidebarAccount<'a> {
     pub covers: &'a std::collections::HashMap<String, crate::picture::Picture>,
     /// Whether the selected entry is on screen (Home or a library shelf).
     pub highlight: bool,
+    /// The sample playlists listed when signed out.
+    #[cfg(test)]
+    pub samples: &'a [crate::mock::Playlist],
 }
 
 /// Search terms suggested while typing; clicking one searches for it, and the one picked with

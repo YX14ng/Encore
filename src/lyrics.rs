@@ -107,42 +107,6 @@ pub const IMMERSIVE: Style = Style {
     fade: false,
 };
 
-/// Reads an LRC file (`[mm:ss.cc] text` per line) into lines sorted by start time.
-/// Metadata like `[ar:Artist]`, empty lines and lines with a broken time are skipped.
-pub fn parse_lrc(text: &str) -> Vec<LyricLine> {
-    let mut lines: Vec<LyricLine> = text.lines().filter_map(parse_lrc_line).collect();
-    lines.sort_by_key(|line| line.start_ms);
-    lines
-}
-
-fn parse_lrc_line(line: &str) -> Option<LyricLine> {
-    let rest = line.strip_prefix('[')?;
-    let (stamp, words) = rest.split_once(']')?;
-    let (minutes, seconds) = stamp.split_once(':')?;
-    let minutes = minutes.parse::<u32>().ok()?;
-    let (whole, fraction) = seconds.split_once('.').unwrap_or((seconds, "0"));
-    let whole = whole.parse::<u32>().ok()?;
-    let millis = fraction_to_millis(fraction)?;
-    let words = words.trim();
-    if words.is_empty() {
-        return None;
-    }
-
-    Some(LyricLine {
-        start_ms: (minutes * 60 + whole) * 1000 + millis,
-        text: words.to_string(),
-    })
-}
-
-/// "64" (hundredths) → 640 ms, "5" (tenths) → 500 ms, "123" → 123 ms.
-fn fraction_to_millis(fraction: &str) -> Option<u32> {
-    if fraction.is_empty() || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    let digits: String = fraction.chars().chain("000".chars()).take(3).collect();
-    digits.parse().ok()
-}
-
 /// The glide that scrolls synced lyrics from line to line.
 pub fn scroll_animation(line: f32) -> Glide {
     Glide::at_rest(line)
@@ -340,49 +304,6 @@ mod tests {
             start_ms,
             text: String::from("la"),
         }
-    }
-
-    #[test]
-    fn parses_a_timed_line_to_the_millisecond() {
-        let lines = parse_lrc("[00:30.64] Like the legend of the phoenix");
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].start_ms, 30_640);
-        assert_eq!(lines[0].text, "Like the legend of the phoenix");
-    }
-
-    #[test]
-    fn reads_tenths_hundredths_and_thousandths() {
-        assert_eq!(parse_lrc("[01:10.5] a")[0].start_ms, 70_500);
-        assert_eq!(parse_lrc("[01:10.05] a")[0].start_ms, 70_050);
-        assert_eq!(parse_lrc("[01:10.123] a")[0].start_ms, 70_123);
-        assert_eq!(parse_lrc("[01:10] a")[0].start_ms, 70_000);
-    }
-
-    #[test]
-    fn skips_metadata_and_broken_times() {
-        assert!(parse_lrc("[ar:Los Satélites]").is_empty());
-        assert!(parse_lrc("[xx:10.00] hola").is_empty());
-        assert!(parse_lrc("[01:10.x0] hola").is_empty());
-        assert!(parse_lrc("[01:10.00]   ").is_empty());
-        assert!(parse_lrc("no brackets at all").is_empty());
-    }
-
-    #[test]
-    fn sorts_lines_that_are_out_of_order() {
-        let lines = parse_lrc("[01:16.00] b\n[01:10.00] a");
-        assert_eq!(lines[0].text, "a");
-        assert_eq!(lines[1].text, "b");
-    }
-
-    #[test]
-    fn reads_the_sample_file_in_order() {
-        let lines = parse_lrc(include_str!("../assets/mock/luz-de-neon.lrc"));
-        assert_eq!(lines.len(), 14);
-        assert!(
-            lines
-                .windows(2)
-                .all(|pair| pair[0].start_ms <= pair[1].start_ms)
-        );
     }
 
     #[test]

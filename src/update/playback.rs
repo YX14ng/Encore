@@ -10,10 +10,7 @@ use crate::queue::Repeat;
 use crate::song::Song;
 use crate::youtube::SearchTrack;
 
-use crate::{
-    App, Message, clock, load_cover, load_lyrics, lyrics, lyrics_source, notifications,
-    sponsorblock,
-};
+use crate::{App, Message, lyrics, lyrics_source, notifications, sponsorblock};
 
 /// How many songs in a row may fail before Encore stops trying the next one.
 const FAILURES_BEFORE_STOPPING: u32 = 3;
@@ -250,9 +247,8 @@ impl App {
                 if let Some(index) = self.online.previous_index(wrap) {
                     return self.online.play(index);
                 }
-            } else if self.demo.on {
-                let count = self.demo.tracks.len();
-                self.show_sample((self.demo.current + count - 1) % count);
+            } else if self.sampling() {
+                self.previous_sample();
                 return Effect::none();
             }
         }
@@ -306,27 +302,9 @@ impl App {
         }
     }
 
-    /// Whether a song is in the player: one from YouTube, or a sample.
+    /// Whether a song is in the player: one from YouTube, or a sample in tests.
     pub(crate) fn has_song(&self) -> bool {
-        self.online.is_active() || self.demo.on
-    }
-
-    /// Moves to the next sample track: new cover, new background and the clock back at zero.
-    pub(crate) fn next_track(&mut self) {
-        self.show_sample(clock::next_index(self.demo.current, self.demo.tracks.len()));
-    }
-
-    /// Shows sample track `index` from the start.
-    pub(super) fn show_sample(&mut self, index: usize) {
-        self.demo.current = index;
-        let track = &self.demo.tracks[self.demo.current];
-        self.playback.restart(track.duration);
-        let looks = load_cover(track);
-        self.words.lyrics = load_lyrics(track);
-        self.now_playing = Song::from_mock(track);
-        self.set_cover_looks(looks);
-        self.romanize_lyrics();
-        self.follow_lyrics();
+        self.online.is_active() || self.sampling()
     }
 
     /// Starts scrolling the lyrics panel when the current line changes.
@@ -373,7 +351,7 @@ mod tests {
 
     #[test]
     fn the_app_starts_with_nothing_playing() {
-        let mut app = App::starting(false);
+        let mut app = App::starting();
         assert!(app.now_playing.is_nothing());
         assert_eq!(app.words.lyrics, Lyrics::Idle);
         let _ = app.handle(Message::TogglePlay);
@@ -384,7 +362,7 @@ mod tests {
 
     #[test]
     fn a_song_that_cannot_play_gives_way_to_the_next_until_too_many_fail() {
-        let mut app = App::starting(false);
+        let mut app = App::starting();
         let tracks: Vec<SearchTrack> = ["a", "b", "c", "d", "e"]
             .iter()
             .map(|id| SearchTrack {
@@ -435,7 +413,7 @@ mod tests {
 
     #[test]
     fn a_pause_holds_the_song_that_replaces_a_failed_one() {
-        let mut app = App::starting(false);
+        let mut app = App::starting();
         let tracks: Vec<SearchTrack> = ["a", "b"]
             .iter()
             .map(|id| SearchTrack {
@@ -461,7 +439,7 @@ mod tests {
 
     #[test]
     fn a_song_from_a_replaced_queue_is_not_taken_for_the_new_one() {
-        let mut app = App::starting(false);
+        let mut app = App::starting();
         let album = |ids: &[&str]| -> Vec<SearchTrack> {
             ids.iter()
                 .map(|id| SearchTrack {
@@ -487,4 +465,16 @@ mod tests {
         );
         assert_eq!(app.failed_in_a_row, 0, "nothing failed");
     }
+}
+
+/// Outside tests there are no sample songs: only YouTube's play.
+#[cfg(not(test))]
+impl App {
+    pub(crate) fn sampling(&self) -> bool {
+        false
+    }
+
+    pub(crate) fn next_sample(&mut self) {}
+
+    fn previous_sample(&mut self) {}
 }

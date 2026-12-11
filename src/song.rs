@@ -1,6 +1,5 @@
 //! The track shown in the player bar, whether it is sample data or a real search result.
 
-use crate::mock::{self, Track};
 use crate::youtube::SearchTrack;
 
 /// What the player bar needs to show a track.
@@ -43,7 +42,10 @@ impl Song {
     }
 
     /// A sample track, with its cover from `assets/covers/`.
-    pub fn from_mock(track: &Track) -> Self {
+    #[cfg(test)]
+    pub fn from_mock(track: &crate::mock::Track) -> Self {
+        use crate::mock;
+
         Self {
             title: track.title.clone(),
             artist: track.artist.clone(),

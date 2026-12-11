@@ -3,10 +3,13 @@
 use std::borrow::Cow;
 
 use iced::gradient::Linear;
-use iced::widget::{Column, Row, column, container, image, row, scrollable, space, stack, text};
+#[cfg(test)]
+use iced::widget::row;
+use iced::widget::{Column, Row, column, container, image, scrollable, space, stack, text};
 use iced::{ContentFit, Degrees, Element, Fill};
 use rust_i18n::t;
 
+#[cfg(test)]
 use crate::mock::{self, Card};
 use crate::search::{self, Shared};
 use crate::youtube::{SearchTrack, Tile};
@@ -44,6 +47,7 @@ pub enum Sections<'a> {
     /// checked.
     SignedOut { checking: bool },
     /// The sample data (only in tests).
+    #[cfg(test)]
     Sample {
         recents: &'a [Card],
         mixes: &'a [Card],
@@ -85,6 +89,7 @@ pub fn view<'a>(
             .spacing(12)
             .padding([12, 32]),
         ),
+        #[cfg(test)]
         Sections::Sample { recents, mixes } => content
             .push(section(
                 t!("home.recently_played"),
@@ -195,6 +200,7 @@ fn section<'a>(
         .into()
 }
 
+#[cfg(test)]
 fn recents_grid(recents: &[Card], columns: usize) -> Element<'_, Message> {
     let rows = recents
         .chunks(columns)
@@ -203,6 +209,7 @@ fn recents_grid(recents: &[Card], columns: usize) -> Element<'_, Message> {
     Column::with_children(rows).into()
 }
 
+#[cfg(test)]
 fn recent_row(card: &Card) -> Element<'_, Message> {
     let details = column![
         crate::ellipsis::line(&card.title).size(14),
@@ -228,6 +235,7 @@ fn recent_row(card: &Card) -> Element<'_, Message> {
     .into()
 }
 
+#[cfg(test)]
 fn mixes_row(mixes: &[Card]) -> Element<'_, Message> {
     let cards = row(mixes.iter().map(mix_card)).spacing(16);
 
@@ -238,6 +246,7 @@ fn mixes_row(mixes: &[Card]) -> Element<'_, Message> {
         .into()
 }
 
+#[cfg(test)]
 fn mix_card(card: &Card) -> Element<'_, Message> {
     column![
         cover(card, 150.0),
@@ -252,6 +261,7 @@ fn mix_card(card: &Card) -> Element<'_, Message> {
     .into()
 }
 
+#[cfg(test)]
 fn cover(card: &Card, size: f32) -> Element<'_, Message> {
     image(mock::cover_path(&card.cover))
         .width(size)

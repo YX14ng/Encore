@@ -115,9 +115,10 @@ impl App {
                         albums: &data.albums,
                         shared: self.online.shared_view(),
                     },
+                    #[cfg(test)]
                     _ if self.demo.on => home::Sections::Sample {
-                        recents: &self.recents,
-                        mixes: &self.mixes,
+                        recents: &self.demo.recents,
+                        mixes: &self.demo.mixes,
                     },
                     account => home::Sections::SignedOut {
                         checking: matches!(
@@ -235,8 +236,6 @@ impl App {
                 .push(columns.sidebar.then(|| {
                     sidebar::view(
                         &self.sidebar,
-                        // The sample playlists only stand in for the user's in tests.
-                        if self.demo.on { &self.playlists } else { &[] },
                         &self.online.query,
                         self.online.suggestions(),
                         self.online.highlighted_suggestion(),
@@ -249,6 +248,13 @@ impl App {
                                 _ => None,
                             },
                             covers: self.online.shared_view().covers,
+                            // The sample playlists stand in for the user's in tests.
+                            #[cfg(test)]
+                            samples: if self.demo.on {
+                                &self.demo.playlists
+                            } else {
+                                &[]
+                            },
                             highlight: matches!(
                                 self.screen,
                                 Screen::Home
