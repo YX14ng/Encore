@@ -12,7 +12,7 @@
 use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use discord_rich_presence::activity::{
     Activity, ActivityType, Assets, Party, Secrets, StatusDisplayType, Timestamps,
@@ -190,7 +190,7 @@ fn worker(receiver: &Receiver<Command>, events: &UnboundedSender<Event>) {
         if show {
             let activity = current
                 .as_ref()
-                .map(|presence| activity(presence, now_ms()));
+                .map(|presence| activity(presence, crate::unix_time::millis()));
             let args = json!({ "pid": std::process::id(), "activity": activity });
             let payload = discord_ipc::command("SET_ACTIVITY", args, None);
             result = discord_ipc::write_frame(stream, discord_ipc::FRAME, &payload);
@@ -240,12 +240,6 @@ fn connect(events: &UnboundedSender<Event>) -> std::io::Result<Pipe> {
         discord_ipc::write_frame(&mut stream, discord_ipc::FRAME, &payload)?;
     }
     Ok(stream)
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis() as i64)
 }
 
 fn activity(presence: &Presence, now_ms: i64) -> Activity<'_> {

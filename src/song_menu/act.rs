@@ -161,7 +161,7 @@ impl App {
 
 /// The song on YouTube Music.
 fn link(track: &SearchTrack) -> String {
-    format!("https://music.youtube.com/watch?v={}", track.id)
+    crate::youtube::music_url(&track.id)
 }
 
 /// "Title - Artist", or the title alone.

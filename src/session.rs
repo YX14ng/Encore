@@ -7,7 +7,6 @@
 //! `docs/superpowers/specs/2026-11-15-encore-session-renewal-design.md`) is needed at all.
 
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
@@ -95,13 +94,6 @@ impl SessionLog {
             days => t!("session.lasted_days", days = days).into_owned(),
         })
     }
-}
-
-/// Seconds since 1970.
-pub fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
 }
 
 #[cfg_attr(test, allow(dead_code))]

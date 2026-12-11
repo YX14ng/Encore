@@ -7,6 +7,7 @@
 //! The cookies give full access to the Google account while they are valid. They stay on this
 //! computer, in Encore's data folder, readable only by the user.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -170,22 +171,19 @@ pub async fn read_from_browser(browser: Browser) -> Result<String, ReadError> {
     // It has every cookie of the browser: what is needed is read, and it is deleted at once.
     let raw = crate::yt_dlp::SecretFile::new(crate::yt_dlp::browser_cookies_file());
 
-    let mut command = crate::platform::command("yt-dlp");
-    command
-        .args(["--no-config", "--quiet", "--no-warnings", "--skip-download"])
-        .args(["--cookies-from-browser", &spec])
-        .arg("--cookies")
-        .arg(raw.path())
-        .arg(PROBE_URL);
-    let output = crate::yt_dlp::output(command).await;
+    let probe = crate::yt_dlp::run([
+        OsStr::new("--skip-download"),
+        OsStr::new("--cookies-from-browser"),
+        OsStr::new(&spec),
+        OsStr::new("--cookies"),
+        raw.path().as_os_str(),
+        OsStr::new(PROBE_URL),
+    ])
+    .await;
     let all = std::fs::read_to_string(raw.path());
     drop(raw);
 
-    let output = output.map_err(ReadError::Failed)?;
-    if !output.status.success() {
-        let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(ReadError::Failed(error));
-    }
+    probe.map_err(ReadError::Failed)?;
     let cookies = youtube_only(&all.map_err(|error| ReadError::Failed(error.to_string()))?);
     if !has_session(&cookies) {
         return Err(ReadError::NoSession);

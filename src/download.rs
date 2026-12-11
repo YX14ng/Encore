@@ -6,6 +6,7 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, Weak};
@@ -152,10 +153,7 @@ pub fn cached_image(url: &str) -> Option<Vec<u8>> {
 pub fn ytdlp_args(id: &str, dir: &Path, quality: Quality, cookies: Option<&Path>) -> Vec<String> {
     let template = dir.join("%(id)s.%(ext)s");
     let mut args = vec![
-        "--no-config".to_string(),
         "--no-playlist".to_string(),
-        "--quiet".to_string(),
-        "--no-warnings".to_string(),
         "-f".to_string(),
         quality.format().to_string(),
         "-o".to_string(),
@@ -168,7 +166,7 @@ pub fn ytdlp_args(id: &str, dir: &Path, quality: Quality, cookies: Option<&Path>
         args.push("--cookies".to_string());
         args.push(cookies.to_string_lossy().into_owned());
     }
-    args.push(format!("https://music.youtube.com/watch?v={id}"));
+    args.push(crate::youtube::music_url(id));
     args
 }
 
@@ -196,9 +194,7 @@ fn write_cookies(header: &str) -> Result<yt_dlp::SecretFile, String> {
     crate::account::private_dir(&dir)?;
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let path = dir.join(format!("cookies-{}-{run}.txt", std::process::id()));
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
+    let now = crate::unix_time::seconds();
     crate::platform::write_private(&path, cookies_txt(header, now + COOKIE_LIFETIME).as_bytes())
         .map_err(|error| t!("download.session_not_written", error = error).into_owned())?;
     Ok(yt_dlp::SecretFile::new(path))
@@ -253,31 +249,20 @@ pub async fn video(id: String) -> Result<PathBuf, String> {
         return Ok(path);
     }
     let template = dir.join("%(id)s.%(ext)s");
-    let mut command = crate::platform::command("yt-dlp");
-    command
-        .args([
-            "--no-config",
-            "--no-playlist",
-            "--quiet",
-            "--no-warnings",
-            "-f",
-        ])
-        .arg(VIDEO_FORMAT)
-        .arg("-o")
-        .arg(&template)
-        .args(["--print", "after_move:filepath"])
-        .args(yt_dlp::NETWORK_ARGS)
-        .arg(format!("https://www.youtube.com/watch?v={id}"));
-    let output = yt_dlp::output(command).await?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .last()
-        .map(PathBuf::from)
-        .filter(|path| path.exists())
-        .ok_or_else(|| t!("download.video_not_reported").into_owned())
+    let printed = yt_dlp::run(
+        ["--no-playlist", "-f", VIDEO_FORMAT, "-o"]
+            .map(OsString::from)
+            .into_iter()
+            .chain([template.into_os_string()])
+            .chain(["--print", "after_move:filepath"].map(OsString::from))
+            .chain(yt_dlp::NETWORK_ARGS.map(OsString::from))
+            // The video's own page: a music.youtube.com address may give the song's art alone.
+            .chain([OsString::from(format!(
+                "https://www.youtube.com/watch?v={id}"
+            ))]),
+    )
+    .await?;
+    yt_dlp::printed_file(&printed).ok_or_else(|| t!("download.video_not_reported").into_owned())
 }
 
 /// Whether song `id` would play without downloading: kept offline, or in the cache of the
@@ -335,27 +320,15 @@ async fn audio_into(
 
     // yt-dlp writes the cookies back when it ends; the session must not linger on disk.
     let cookies = cookie.map(write_cookies).transpose()?;
-    let mut command = crate::platform::command("yt-dlp");
-    command.args(ytdlp_args(
+    let printed = yt_dlp::run(ytdlp_args(
         &id,
         &dir,
         quality,
         cookies.as_ref().map(yt_dlp::SecretFile::path),
-    ));
-    let output = yt_dlp::output(command).await;
+    ))
+    .await;
     drop(cookies);
-    let output = output?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    stdout
-        .lines()
-        .last()
-        .map(PathBuf::from)
-        .filter(|path| path.exists())
-        .ok_or_else(|| t!("download.file_not_reported").into_owned())
+    yt_dlp::printed_file(&printed?).ok_or_else(|| t!("download.file_not_reported").into_owned())
 }
 
 /// The largest small file: covers are a few hundred KiB.

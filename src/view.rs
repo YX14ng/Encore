@@ -328,7 +328,7 @@ impl App {
     /// screen.
     fn session_notes(&self) -> Vec<String> {
         [
-            self.session_log.age_text(crate::session::now()),
+            self.session_log.age_text(crate::unix_time::seconds()),
             self.session_log.last_text(),
         ]
         .into_iter()

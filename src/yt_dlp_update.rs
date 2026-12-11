@@ -29,16 +29,12 @@ fn is_due(last: Option<u64>, now: u64) -> bool {
 
 #[cfg(windows)]
 async fn update_if_due() {
-    use std::time::{SystemTime, UNIX_EPOCH};
-
     if !crate::platform::is_bundled("yt-dlp") {
         return;
     }
     let dir = crate::platform::cache_dir();
     let stamp = dir.join("yt-dlp-updated");
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
+    let now = crate::unix_time::seconds();
     let last = tokio::fs::read_to_string(&stamp)
         .await
         .ok()

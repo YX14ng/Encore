@@ -1,6 +1,7 @@
 //! Running yt-dlp: with a time limit, so a download stuck on a dead connection ends, killed
 //! along with Encore, and with the session files it reads deleted even when Encore ends first.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::time::Duration;
@@ -11,12 +12,15 @@ use rust_i18n::t;
 /// tries again: a dead connection fails in about a minute instead of hanging.
 pub const NETWORK_ARGS: [&str; 4] = ["--socket-timeout", "20", "--retries", "3"];
 
+/// What every run asks: no user config, and nothing printed but what the run asks for.
+const QUIET_ARGS: [&str; 3] = ["--no-config", "--quiet", "--no-warnings"];
+
 /// The longest yt-dlp may run, even on a connection that only trickles.
 const TIME_LIMIT: Duration = Duration::from_secs(10 * 60);
 
 /// Runs yt-dlp as `command` and waits for it. It is killed past the time limit, or when the
 /// wait is dropped.
-pub async fn output(mut command: tokio::process::Command) -> Result<Output, String> {
+async fn output(mut command: tokio::process::Command) -> Result<Output, String> {
     command.kill_on_drop(true);
     match tokio::time::timeout(TIME_LIMIT, command.output()).await {
         Ok(output) => {
@@ -24,6 +28,26 @@ pub async fn output(mut command: tokio::process::Command) -> Result<Output, Stri
         }
         Err(_) => Err(t!("download.ytdlp_timed_out").into_owned()),
     }
+}
+
+/// Runs yt-dlp quietly with `args` and returns what it printed, or what it said went wrong.
+pub async fn run<S: AsRef<OsStr>>(args: impl IntoIterator<Item = S>) -> Result<String, String> {
+    let mut command = crate::platform::command("yt-dlp");
+    command.args(QUIET_ARGS).args(args);
+    let output = output(command).await?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The file a download run reported with `--print after_move:filepath`, if it is there.
+pub fn printed_file(printed: &str) -> Option<PathBuf> {
+    printed
+        .lines()
+        .last()
+        .map(PathBuf::from)
+        .filter(|path| path.exists())
 }
 
 /// The folder of the session files given to yt-dlp, one per run.
@@ -81,6 +105,22 @@ fn forget_older_than(dir: &Path, file: &Path, age: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_file_reported_last_is_taken_if_it_is_there() {
+        let dir = crate::platform::data_dir().join("printed-file-test");
+        std::fs::create_dir_all(&dir).expect("dir");
+        let song = dir.join("abcdefghijk.webm");
+        std::fs::write(&song, "audio").expect("write");
+        let printed = format!("[download] 100%\n{}\n", song.display());
+        assert_eq!(printed_file(&printed), Some(song));
+        assert_eq!(
+            printed_file(&format!("{}\n", dir.join("gone.webm").display())),
+            None
+        );
+        assert_eq!(printed_file(""), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn a_secret_file_is_deleted_when_dropped() {

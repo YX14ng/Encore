@@ -18,7 +18,7 @@ use crate::online::Poll;
 use crate::queue::Repeat;
 use crate::volume;
 
-use crate::{App, Message, Screen, audio_settings, discord, i18n, mini_player, session, themes};
+use crate::{App, Message, Screen, audio_settings, discord, i18n, mini_player, themes};
 
 impl App {
     /// Applies one message to the state and returns the work it starts (downloads, requests),
@@ -469,7 +469,7 @@ impl App {
         crate::notes::session("asking the user to sign in again");
         if !self.session_expired {
             self.session_expired = true;
-            self.session_log.expired(session::now());
+            self.session_log.expired(crate::unix_time::seconds());
             self.session_log.save();
         }
         if !matches!(self.account, Account::SignedIn(_)) {

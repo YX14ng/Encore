@@ -371,7 +371,7 @@ async fn open_collection(rp: RustyPipe, tile: Tile) -> Result<Collection, String
         }
         TileKind::Radio => {
             // A song's radio, or a radio YouTube Music made (an artist's), by its playlist id.
-            let radio = if is_song_id(&tile.id) {
+            let radio = if is_video_id(&tile.id) {
                 q.music_radio_track(&tile.id).await
             } else {
                 q.music_radio(&tile.id).await
@@ -546,9 +546,19 @@ pub(crate) fn image_up_to(thumbnails: &[Thumbnail], max_width: u32) -> Option<St
     )
 }
 
-/// Whether `id` is a song's (a video id is 11 characters), not a playlist's.
-fn is_song_id(id: &str) -> bool {
+/// Whether `id` looks like a YouTube video id (a song's, not a playlist's): 11 characters of
+/// letters, digits, `_` and `-`. It ends up in a yt-dlp address and a file name, so nothing
+/// else may pass.
+pub fn is_video_id(id: &str) -> bool {
     id.len() == 11
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+}
+
+/// The song `id` on YouTube Music.
+pub fn music_url(id: &str) -> String {
+    format!("https://music.youtube.com/watch?v={id}")
 }
 
 /// From `(width, url)` pairs, the largest image that is at most `max_width` wide, or the
@@ -609,6 +619,20 @@ pub fn compact_count(count: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_eleven_safe_characters_are_a_video_id() {
+        assert!(is_video_id("dQw4w9WgXcQ"));
+        assert!(is_video_id("a-b_c-d_e-f"));
+        assert!(!is_video_id("dQw4w9WgXc"));
+        assert!(!is_video_id("../../etc/x"));
+        assert!(!is_video_id("dQw4w9WgX.Q"));
+        assert!(!is_video_id("PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf"));
+        assert_eq!(
+            music_url("dQw4w9WgXcQ"),
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
+        );
+    }
 
     #[test]
     fn picks_the_largest_cover_that_fits() {

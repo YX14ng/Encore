@@ -92,8 +92,7 @@ fn is_song_file(name: &std::ffi::OsStr) -> bool {
     let Some((id, extension)) = name.to_str().and_then(|name| name.rsplit_once('.')) else {
         return false;
     };
-    crate::together::protocol::is_video_id(id)
-        && crate::download::AUDIO_EXTENSIONS.contains(&extension)
+    crate::youtube::is_video_id(id) && crate::download::AUDIO_EXTENSIONS.contains(&extension)
 }
 
 /// Moves a file, keeping whatever `target` already has. When `target` differs in size, the

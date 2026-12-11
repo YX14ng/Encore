@@ -85,6 +85,7 @@ mod theme;
 mod themes;
 mod together;
 mod top_bar;
+mod unix_time;
 mod update;
 mod updater;
 mod video;

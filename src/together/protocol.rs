@@ -119,7 +119,7 @@ impl Track {
     /// The song to play, if the id is a real YouTube id. Long texts are cut and a cover that
     /// is not on YouTube's image servers is dropped: the guest downloads it and keeps it.
     pub fn checked(&self) -> Option<SearchTrack> {
-        is_video_id(&self.id).then(|| SearchTrack {
+        crate::youtube::is_video_id(&self.id).then(|| SearchTrack {
             artists: self
                 .artists
                 .iter()
@@ -154,15 +154,6 @@ fn is_cover_url(url: &str) -> bool {
                 host.strip_suffix(domain)
                     .is_some_and(|sub| sub.ends_with('.'))
             })
-}
-
-/// Whether `id` looks like a YouTube video id: 11 characters of letters, digits, `_` and `-`.
-/// It ends up in a yt-dlp address and a file name, so nothing else may pass.
-pub fn is_video_id(id: &str) -> bool {
-    id.len() == 11
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
 /// A name or a text from the other side, cut to a sane length and without control characters.

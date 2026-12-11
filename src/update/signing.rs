@@ -6,7 +6,7 @@ use crate::effect::Effect;
 use crate::account::{self, Event};
 use crate::library::{self, Account};
 use crate::sidebar::NavItem;
-use crate::{App, Message, session, sign_in_window};
+use crate::{App, Message, sign_in_window};
 
 impl App {
     pub(super) fn account_event(&mut self, event: Event) -> Effect {
@@ -64,14 +64,15 @@ impl App {
                     return self.library_loaded(result);
                 }
                 let from_window = self.signed_in_from_window();
-                self.session_log.signed_in(session::now(), from_window);
+                self.session_log
+                    .signed_in(crate::unix_time::seconds(), from_window);
                 self.session_log.save();
                 self.session_expired = false;
                 let renew = self.start_renewal();
                 return Effect::batch([self.library_loaded(result), renew]);
             }
             Event::Restored(Ok(data)) => {
-                self.session_log.working(session::now());
+                self.session_log.working(crate::unix_time::seconds());
                 self.session_log.save();
                 self.session_expired = false;
                 let renew = self.start_renewal();
