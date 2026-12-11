@@ -82,6 +82,7 @@ mod song_order;
 mod sponsorblock;
 mod store;
 mod streams;
+mod subscription;
 mod theme;
 mod themes;
 mod together;

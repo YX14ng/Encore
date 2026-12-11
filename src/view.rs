@@ -1,17 +1,15 @@
-//! What the app draws and listens to: `App::view` and `App::subscription`.
-
-use std::time::Duration;
+//! What the app draws: `App::view`, split by the window's areas.
 
 use iced::widget::{column, container, row, stack};
-use iced::{Element, Fill, Subscription, time, window};
+use iced::{Element, Fill};
 
 use crate::layout::Panel;
 use crate::library::Account;
 use crate::sidebar::SidebarAccount;
 use crate::{
-    App, Message, Screen, audio_view, backdrop, collection, discord, explore, home, immersive,
-    layout, library, lyrics, media_keys, mini_player, player, playlists, profile, queue_view,
-    search, settings_view, sidebar, theme, together, top_bar,
+    App, Message, Screen, audio_view, backdrop, collection, explore, home, immersive, layout,
+    library, lyrics, mini_player, player, playlists, profile, queue_view, search, settings_view,
+    sidebar, theme, together, top_bar,
 };
 
 /// How tall the visualizer's bars get in the immersive view.
@@ -63,8 +61,6 @@ impl App {
 
     /// The whole window: sidebar, center column and lyrics, or the immersive view.
     pub(crate) fn view(&self) -> Element<'_, Message> {
-        use chrono::Timelike;
-
         if self.window.mini.is_some() {
             return mini_player::view(
                 &self.now_playing,
@@ -75,73 +71,96 @@ impl App {
         }
 
         if self.immersive {
-            let seconds = self
-                .window
-                .now
-                .duration_since(self.window.started)
-                .as_secs_f32();
-            return immersive::view(
-                &self.now_playing,
-                self.looks.backdrop.as_ref(),
-                backdrop::zoom_at(seconds),
-                self.lyrics_view(lyrics::IMMERSIVE),
-                self.video.on.then(|| self.video.view()),
-                (self.plugins.visualizer && self.visualizer.is_showing())
-                    .then(|| self.visualizer.view(VISUALIZER_HEIGHT)),
-                player::view(
-                    &self.now_playing,
-                    &self.playback,
-                    self.player_controls(),
-                    self.sound.format.as_deref(),
-                ),
-            );
+            return self.immersive_view();
         }
 
-        let hour = chrono::Local::now().hour();
         let columns =
             layout::visible_columns(self.window.width, self.show_sidebar, self.panel.is_some());
+        let content = self.screen_view(layout::center_width(self.window.width, columns));
+
+        let center = container(column![
+            top_bar::view(
+                columns.sidebar,
+                self.panel.filter(|_| columns.panel),
+                self.screen != Screen::Home,
+                self.can_go_forward(),
+                self.together.is_active(),
+            ),
+            self.session_banner(),
+            crate::updater::banner(&self.updater),
+            content,
+            self.player_bar()
+        ])
+        .width(Fill)
+        .height(Fill)
+        .style(|_| theme::panel(theme::center_bg()));
+
+        let main: Element<'_, Message> = if let Some(page) = self.page {
+            // The page takes the window above the player bar.
+            column![self.page_view(page), self.player_bar()].into()
+        } else {
+            row![]
+                .push(columns.sidebar.then(|| self.sidebar_view()))
+                .push(center)
+                .push(
+                    self.panel
+                        .filter(|_| columns.panel)
+                        .map(|panel| match panel {
+                            Panel::Lyrics => self.lyrics_view(lyrics::PANEL),
+                            Panel::Queue => queue_view::view(
+                                self.online.queue(),
+                                self.online.autoplay(),
+                                self.online.shared_view(),
+                            ),
+                        }),
+                )
+                .into()
+        };
+
+        stack![main]
+            .push(
+                self.toast
+                    .as_ref()
+                    .map(|(_, message)| playlists::toast(message)),
+            )
+            .push(self.dialog.as_ref().map(|dialog| {
+                playlists::dialog(dialog, self.own_playlists(), self.online.shared_view())
+            }))
+            .push(self.song_menu.as_ref().map(|menu| {
+                crate::song_menu::view(menu, iced::Size::new(self.window.width, self.window.height))
+            }))
+            .into()
+    }
+
+    /// The full screen view: the cover or the video, the lyrics and the player.
+    fn immersive_view(&self) -> Element<'_, Message> {
         let seconds = self
             .window
             .now
             .duration_since(self.window.started)
             .as_secs_f32();
-        let content = match self.screen {
-            Screen::Home => {
-                let sections = match &self.account {
-                    Account::SignedIn(data) => home::Sections::Personal {
-                        history: &data.history,
-                        mixes: &data.mixes,
-                        playlists: &data.playlists,
-                        albums: &data.albums,
-                        shared: self.online.shared_view(),
-                    },
-                    #[cfg(test)]
-                    _ if self.demo.on => home::Sections::Sample {
-                        recents: &self.demo.recents,
-                        mixes: &self.demo.mixes,
-                    },
-                    account => home::Sections::SignedOut {
-                        checking: matches!(
-                            account,
-                            Account::Checking | Account::SigningIn | Account::Waiting
-                        ),
-                    },
-                };
-                home::view(
-                    hour,
-                    layout::center_width(self.window.width, columns),
-                    self.window.height,
-                    self.looks.backdrop.as_ref(),
-                    backdrop::zoom_at(seconds),
-                    sections,
-                )
-            }
+        immersive::view(
+            &self.now_playing,
+            self.looks.backdrop.as_ref(),
+            backdrop::zoom_at(seconds),
+            self.lyrics_view(lyrics::IMMERSIVE),
+            self.video.on.then(|| self.video.view()),
+            (self.plugins.visualizer && self.visualizer.is_showing())
+                .then(|| self.visualizer.view(VISUALIZER_HEIGHT)),
+            self.player_bar(),
+        )
+    }
+
+    /// The center column's screen, `width` wide.
+    fn screen_view(&self, width: f32) -> Element<'_, Message> {
+        match self.screen {
+            Screen::Home => self.home_view(width),
             Screen::Search => search::view(self.online.results()),
             Screen::Collection => {
                 let (collection, status, shared) = self.online.collection();
                 let own = collection.is_some_and(|collection| self.is_own_playlist(&collection.id));
                 collection::view(
-                    layout::center_width(self.window.width, columns),
+                    width,
                     self.online.opened_from().cloned().map(Message::OpenTile),
                     collection,
                     status,
@@ -195,105 +214,87 @@ impl App {
             ])
             .height(Fill)
             .into(),
+        }
+    }
+
+    /// Home: the greeting over the cover, then the user's music.
+    fn home_view(&self, width: f32) -> Element<'_, Message> {
+        use chrono::Timelike;
+
+        let seconds = self
+            .window
+            .now
+            .duration_since(self.window.started)
+            .as_secs_f32();
+        let sections = match &self.account {
+            Account::SignedIn(data) => home::Sections::Personal {
+                history: &data.history,
+                mixes: &data.mixes,
+                playlists: &data.playlists,
+                albums: &data.albums,
+                shared: self.online.shared_view(),
+            },
+            #[cfg(test)]
+            _ if self.demo.on => home::Sections::Sample {
+                recents: &self.demo.recents,
+                mixes: &self.demo.mixes,
+            },
+            account => home::Sections::SignedOut {
+                checking: matches!(
+                    account,
+                    Account::Checking | Account::SigningIn | Account::Waiting
+                ),
+            },
         };
+        home::view(
+            chrono::Local::now().hour(),
+            width,
+            self.window.height,
+            self.looks.backdrop.as_ref(),
+            backdrop::zoom_at(seconds),
+            sections,
+        )
+    }
 
-        let center = container(column![
-            top_bar::view(
-                columns.sidebar,
-                self.panel.filter(|_| columns.panel),
-                self.screen != Screen::Home,
-                self.can_go_forward(),
-                self.together.is_active(),
-            ),
-            self.session_banner(),
-            crate::updater::banner(&self.updater),
-            content,
-            player::view(
-                &self.now_playing,
-                &self.playback,
-                self.player_controls(),
-                self.sound.format.as_deref(),
-            )
-        ])
-        .width(Fill)
-        .height(Fill)
-        .style(|_| theme::panel(theme::center_bg()));
+    /// The sidebar: search, the sections and the account.
+    fn sidebar_view(&self) -> Element<'_, Message> {
+        sidebar::view(
+            &self.sidebar,
+            &self.online.query,
+            self.online.suggestions(),
+            self.online.highlighted_suggestion(),
+            SidebarAccount {
+                signed_in: matches!(self.account, Account::SignedIn(_)),
+                profile: self.profile(),
+                photo: self.profile_photo(),
+                playlists: match &self.account {
+                    Account::SignedIn(data) => Some(&data.playlists),
+                    _ => None,
+                },
+                covers: self.online.shared_view().covers,
+                // The sample playlists stand in for the user's in tests.
+                #[cfg(test)]
+                samples: if self.demo.on {
+                    &self.demo.playlists
+                } else {
+                    &[]
+                },
+                highlight: matches!(
+                    self.screen,
+                    Screen::Home | Screen::Library(_) | Screen::Account | Screen::Explore
+                ),
+            },
+        )
+    }
 
-        let main: Element<'_, Message> = if let Some(page) = self.page {
-            // The page takes the window above the player bar.
-            column![
-                self.page_view(page),
-                player::view(
-                    &self.now_playing,
-                    &self.playback,
-                    self.player_controls(),
-                    self.sound.format.as_deref(),
-                )
-            ]
-            .into()
-        } else {
-            row![]
-                .push(columns.sidebar.then(|| {
-                    sidebar::view(
-                        &self.sidebar,
-                        &self.online.query,
-                        self.online.suggestions(),
-                        self.online.highlighted_suggestion(),
-                        SidebarAccount {
-                            signed_in: matches!(self.account, Account::SignedIn(_)),
-                            profile: self.profile(),
-                            photo: self.profile_photo(),
-                            playlists: match &self.account {
-                                Account::SignedIn(data) => Some(&data.playlists),
-                                _ => None,
-                            },
-                            covers: self.online.shared_view().covers,
-                            // The sample playlists stand in for the user's in tests.
-                            #[cfg(test)]
-                            samples: if self.demo.on {
-                                &self.demo.playlists
-                            } else {
-                                &[]
-                            },
-                            highlight: matches!(
-                                self.screen,
-                                Screen::Home
-                                    | Screen::Library(_)
-                                    | Screen::Account
-                                    | Screen::Explore
-                            ),
-                        },
-                    )
-                }))
-                .push(center)
-                .push(
-                    self.panel
-                        .filter(|_| columns.panel)
-                        .map(|panel| match panel {
-                            Panel::Lyrics => self.lyrics_view(lyrics::PANEL),
-                            Panel::Queue => queue_view::view(
-                                self.online.queue(),
-                                self.online.autoplay(),
-                                self.online.shared_view(),
-                            ),
-                        }),
-                )
-                .into()
-        };
-
-        stack![main]
-            .push(
-                self.toast
-                    .as_ref()
-                    .map(|(_, message)| playlists::toast(message)),
-            )
-            .push(self.dialog.as_ref().map(|dialog| {
-                playlists::dialog(dialog, self.own_playlists(), self.online.shared_view())
-            }))
-            .push(self.song_menu.as_ref().map(|menu| {
-                crate::song_menu::view(menu, iced::Size::new(self.window.width, self.window.height))
-            }))
-            .into()
+    /// The player bar under the center column, a page or the full screen view.
+    fn player_bar(&self) -> Element<'_, Message> {
+        player::view(
+            &self.now_playing,
+            &self.playback,
+            self.player_controls(),
+            self.sound.format.as_deref(),
+        )
     }
 
     /// The banner over the center column once the session expired, with a button to sign in
@@ -356,52 +357,5 @@ impl App {
             scroll,
             style,
         )
-    }
-
-    /// The clock while playing, animation frames while something moves, window resizes and,
-    /// in the immersive view, the Escape key.
-    /// The timers and listeners `wants` asks for, as iced subscriptions.
-    pub(crate) fn subscription(&self) -> Subscription<Message> {
-        let wants = self.wants();
-        let escape = if wants.escape.is_some() {
-            iced::keyboard::listen().filter_map(|event| match event {
-                iced::keyboard::Event::KeyPressed {
-                    key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
-                    ..
-                } => Some(Message::Escape),
-                _ => None,
-            })
-        } else {
-            Subscription::none()
-        };
-        let together = match wants.together {
-            Some(together::Link::Host(config)) => {
-                Subscription::run_with(config, together::host::run).map(together::Event::Host)
-            }
-            Some(together::Link::Guest(config)) => {
-                Subscription::run_with(config, together::guest::run).map(together::Event::Guest)
-            }
-            None => Subscription::none(),
-        };
-        let frames = match wants.frames.map(|rate| (rate, rate.interval())) {
-            Some((_, Some(interval))) => time::every(interval).map(Message::Frame),
-            Some((_, None)) => window::frames().map(Message::Frame),
-            None => Subscription::none(),
-        };
-        let tick = if wants.tick {
-            time::every(Duration::from_secs(1)).map(Message::Tick)
-        } else {
-            Subscription::none()
-        };
-        Subscription::batch([
-            window::resize_events().map(|(_id, size)| Message::WindowResized(size.into())),
-            escape,
-            iced::keyboard::listen().filter_map(crate::shortcuts::from_key),
-            Subscription::run(media_keys::events),
-            Subscription::run(discord::events),
-            together.map(Message::Together),
-            frames,
-            tick,
-        ])
     }
 }
