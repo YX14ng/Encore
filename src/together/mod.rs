@@ -8,6 +8,7 @@ pub mod invite;
 mod pace;
 pub mod protocol;
 mod view;
+mod waiting;
 
 use std::time::Instant;
 

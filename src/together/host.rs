@@ -12,14 +12,12 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
 use super::protocol::{self, State, ToGuest, ToHost};
+use super::waiting::{Turn, Waiting};
 
 /// The most guests a session takes.
 pub const MAX_GUESTS: usize = 8;
 /// How long a new connection has to show its token.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
-/// Connections waiting to say hello at once. Anyone who knows the port can connect, so without
-/// a limit a flood of silent ones would use up every file Encore may open.
-const MAX_WAITING: usize = 16;
 /// Guests get the position again this often, so they stay in sync.
 const RESEND: Duration = Duration::from_secs(5);
 /// A position this far from the expected one is a seek, sent at once.
@@ -111,14 +109,14 @@ pub fn run(config: &Config) -> impl Stream<Item = Event> + use<> {
         let _ = output.send(Event::Ready(host)).await;
 
         let guests = Arc::new(Mutex::new(Guests::default()));
-        let waiting = Arc::new(tokio::sync::Semaphore::new(MAX_WAITING));
+        let waiting = Arc::new(Waiting::default());
         loop {
-            let Ok((stream, _)) = listener.accept().await else {
+            let Ok((stream, from)) = listener.accept().await else {
                 // Out of files, say: a moment before trying again, not a busy loop.
                 tokio::time::sleep(Duration::from_millis(200)).await;
                 continue;
             };
-            let Ok(turn) = waiting.clone().try_acquire_owned() else {
+            let Some(turn) = waiting.admit(from.ip()) else {
                 continue;
             };
             tokio::spawn(serve(
@@ -175,7 +173,7 @@ impl Guests {
 /// One guest's connection: the token check, then the state each time it changes.
 async fn serve(
     stream: TcpStream,
-    waiting: tokio::sync::OwnedSemaphorePermit,
+    waiting: Turn,
     config: Config,
     mut state: watch::Receiver<State>,
     guests: Arc<Mutex<Guests>>,
