@@ -5,6 +5,7 @@ mod follow;
 pub mod guest;
 pub mod host;
 pub mod invite;
+mod pace;
 pub mod protocol;
 mod view;
 
@@ -90,6 +91,9 @@ pub enum Event {
     CopyInvite,
     Host(host::Event),
     Guest(guest::Event),
+    /// As a guest, the wait after too many song changes in a row is over: what the host plays
+    /// now is looked at again.
+    FollowAgain,
     /// Accepts or turns down a Discord request to join.
     Answer {
         user_id: String,
@@ -107,6 +111,8 @@ pub struct Together {
     error: Option<String>,
     /// The host's latest state and when it came, for following it.
     target: Option<(protocol::State, Instant)>,
+    /// How many more of the host's song changes are followed at once.
+    pace: pace::Pace,
 }
 
 impl Together {
@@ -119,6 +125,7 @@ impl Together {
             session: Session::Off,
             error: None,
             target: None,
+            pace: pace::Pace::new(Instant::now()),
         }
     }
 

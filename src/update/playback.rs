@@ -225,7 +225,7 @@ impl App {
 
     /// Milliseconds into the song: from mpv for real songs, from the clock for samples.
     pub(crate) fn position_ms(&self) -> u32 {
-        let from_clock = self.playback.elapsed * 1000;
+        let from_clock = self.playback.elapsed.saturating_mul(1000);
         if self.online.is_active() {
             self.online.position_ms().unwrap_or(from_clock)
         } else {
@@ -266,7 +266,7 @@ impl App {
     pub(crate) fn set_playing(&mut self, playing: bool) {
         if self.playback.is_playing != playing {
             self.playback.toggle();
-            if self.online.is_active() {
+            if self.online.is_active() || self.online.is_loading() {
                 self.online.set_paused(!playing);
             }
         }

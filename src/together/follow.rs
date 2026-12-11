@@ -7,12 +7,17 @@ use crate::effect::Effect;
 use rust_i18n::t;
 
 use super::invite::{self, Invite};
+use super::pace::Change;
 use super::protocol::{self, Track};
 use super::{Event, Session, guest, host};
 use crate::{App, Message, Screen, discord_ipc};
 
 /// A guest seeks when it drifts this far from the host.
 const DRIFT_MS: u64 = 2000;
+
+/// How far into a song the host can say it is when the song has no length: a day, the longest
+/// a song from the host is taken to be.
+const LONGEST_MS: u64 = 24 * 60 * 60 * 1000;
 
 impl App {
     /// Applies a together event.
@@ -59,6 +64,10 @@ impl App {
             }
             Event::Host(event) => self.host_event(event),
             Event::Guest(event) => return self.guest_event(event),
+            Event::FollowAgain => {
+                together.pace.looked();
+                return self.follow_host();
+            }
             Event::Answer { user_id, accept } => {
                 if let Session::Hosting { requests, .. } = &mut together.session {
                     requests.retain(|(id, _)| *id != user_id);
@@ -237,17 +246,31 @@ impl App {
             if self.online.shared_view().loading == Some(track.id.as_str()) {
                 return Effect::none();
             }
-            return self.online.play_queue(vec![track], 0);
+            // Each new song is a download: a host cannot make this computer start them
+            // without rest.
+            return match self.together.pace.song_change(Instant::now()) {
+                Change::Now => self.online.play_queue(vec![track], 0),
+                Change::After(wait) => {
+                    Effect::perform(async move { tokio::time::sleep(wait).await }, |()| {
+                        Message::Together(Event::FollowAgain)
+                    })
+                }
+                Change::Later => Effect::none(),
+            };
         }
-        // The host's number comes from another computer: it never goes past the song's end.
-        let end = u64::from(track.duration) * 1000;
+        // The host's number comes from another computer: it never goes past the song's end,
+        // nor, of a song with no length, past the longest a song is taken to be.
+        let end = match track.duration {
+            0 => LONGEST_MS,
+            seconds => u64::from(seconds) * 1000,
+        };
         let expected = if state.playing {
             let elapsed = u64::try_from(received.elapsed().as_millis()).unwrap_or(u64::MAX);
             state.position_ms.saturating_add(elapsed)
         } else {
             state.position_ms
         };
-        let expected = if end > 0 { expected.min(end) } else { expected };
+        let expected = expected.min(end);
         if expected.abs_diff(u64::from(self.position_ms())) > DRIFT_MS {
             self.seek(expected as f32 / 1000.0);
         }
@@ -278,6 +301,78 @@ async fn public_address() -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use crate::together::pace::Pace;
+
+    fn listening() -> App {
+        let mut app = App::starting();
+        app.together.session = Session::Listening {
+            config: guest::Config {
+                invite: Invite {
+                    address: "127.0.0.1".to_string(),
+                    port: 1,
+                    token: "token".to_string(),
+                },
+                name: "guest".to_string(),
+            },
+            host: "host".to_string(),
+        };
+        app
+    }
+
+    fn plays(id: &str, position_ms: u64) -> Event {
+        Event::Guest(guest::Event::State(protocol::State {
+            track: Some(Track {
+                id: id.to_string(),
+                title: id.to_string(),
+                artist: String::new(),
+                artists: Vec::new(),
+                album: String::new(),
+                duration: 0,
+                cover_url: None,
+            }),
+            position_ms,
+            playing: true,
+        }))
+    }
+
+    fn downloading(app: &App) -> Option<String> {
+        app.online.loading_track().map(|track| track.id.clone())
+    }
+
+    #[test]
+    fn a_host_changing_songs_without_rest_starts_only_a_few_downloads() {
+        let mut app = listening();
+        let mut started = Vec::new();
+        for song in 0..50 {
+            let _ = app.together_event(plays(&format!("song{song:07}"), 0));
+            if downloading(&app) != started.last().cloned() {
+                started.extend(downloading(&app));
+            }
+        }
+        assert_eq!(
+            started,
+            ["song0000000", "song0000001", "song0000002", "song0000003"],
+            "the first few, as when a host skips through a list"
+        );
+
+        // Once the wait is over, the host's latest song is the one that comes.
+        app.together.pace = Pace::new(Instant::now());
+        let _ = app.together_event(Event::FollowAgain);
+        assert_eq!(downloading(&app).as_deref(), Some("song0000049"));
+    }
+
+    #[test]
+    fn a_position_from_the_host_past_any_song_does_not_break_the_clock() {
+        let mut app = listening();
+        let _ = app.together_event(plays("song0000000", u64::MAX));
+        // The song came and plays; the host still says it is impossibly far into it.
+        app.online.stop_at(0);
+        let _ = app.together_event(plays("song0000000", u64::MAX));
+        assert!(u64::from(app.position_ms()) <= LONGEST_MS);
+        assert!(u64::from(app.playback.elapsed) * 1000 <= LONGEST_MS);
+    }
+
     /// Asks the echo service for the public address: `cargo test -- --ignored finds_the_public`.
     #[tokio::test]
     #[ignore = "needs the network"]
