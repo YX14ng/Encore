@@ -8,6 +8,10 @@ use std::io::Write;
 
 const MAX_BYTES: u64 = 256 * 1024;
 
+/// Only the user can read the records: song ids with times are a listening history.
+#[cfg(unix)]
+const PRIVATE: u32 = 0o600;
+
 /// Adds `event` (its first line) to the record `name`, with the time. A record that cannot be
 /// written is skipped: nothing must wait on it.
 pub fn write(name: &str, event: impl AsRef<str>) {
@@ -28,11 +32,20 @@ pub fn append(name: &str, text: &str) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true);
+    #[cfg(unix)]
     {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(PRIVATE);
+    }
+    if let Ok(mut file) = options.open(&path) {
+        // Records made before were readable by everyone.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = file.set_permissions(std::fs::Permissions::from_mode(PRIVATE));
+        }
         let _ = file.write_all(text.as_bytes());
     }
 }
