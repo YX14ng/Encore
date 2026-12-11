@@ -37,8 +37,19 @@ pub fn claim(restarted: bool) -> Instance {
         // Nowhere to keep the lock, nor anything two of them could overwrite.
         return Instance::Only(None);
     }
-    let wait_until = restarted.then(|| Instant::now() + WAIT_AFTER_RESTART);
-    claim_at(&dir.join(LOCK), wait_until)
+    claim_in(&dir.join(LOCK), restarted.then_some(WAIT_AFTER_RESTART))
+}
+
+/// Takes the lock at `path`, waiting up to `wait` for it if this Encore was started by the
+/// one that has it.
+fn claim_in(path: &Path, wait: Option<Duration>) -> Instance {
+    match claim_at(path, wait.map(|wait| Instant::now() + wait)) {
+        // The one that started this Encore has not closed: it hangs, or still moves files.
+        // It shows no window anymore, so handing over to it would leave no Encore at all;
+        // this one starts without the lock.
+        Instance::Second { .. } if wait.is_some() => Instance::Only(None),
+        found => found,
+    }
 }
 
 fn claim_at(path: &Path, wait_until: Option<Instant>) -> Instance {
@@ -85,44 +96,70 @@ fn try_claim(path: &Path) -> Instance {
     }
 }
 
-/// Tells the user why this Encore closes: on Linux the one that runs (process `pid`) is asked
-/// to show its window, on Windows a message says so.
+/// Tells the user why this Encore closes. On Linux the one that runs (process `pid`) is asked
+/// to show its window; where that cannot be asked, a message says that Encore runs.
 pub fn hand_over(pid: Option<u32>) {
     eprintln!("Encore is already running.");
-    #[cfg(target_os = "linux")]
-    if let Some(pid) = pid {
-        // No session bus, or that Encore is not on it: nothing more to do.
-        let _ = raise(pid);
-    }
-    #[cfg(not(target_os = "linux"))]
-    let _ = pid;
-    if cfg!(windows) {
+    if !asked_for_the_window(pid) {
         say_it_runs();
     }
 }
 
-/// Asks the Encore running as process `pid` to show its window, through MPRIS.
 #[cfg(target_os = "linux")]
-fn raise(pid: u32) -> zbus::Result<()> {
+fn asked_for_the_window(pid: Option<u32>) -> bool {
+    // No session bus, or that Encore is not on it (it is closing, or never got on).
+    pid.is_some_and(|pid| raise(pid).unwrap_or(false))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn asked_for_the_window(_pid: Option<u32>) -> bool {
+    false
+}
+
+/// Asks the Encore running as process `pid` to show its window, through MPRIS. `false` if it
+/// is not on the bus to be asked.
+#[cfg(target_os = "linux")]
+fn raise(pid: u32) -> zbus::Result<bool> {
     let bus = zbus::blocking::Connection::session()?;
+    let name = crate::media_keys::bus_name(pid);
+    let on_the_bus =
+        zbus::blocking::fdo::DBusProxy::new(&bus)?.name_has_owner(name.as_str().try_into()?)?;
+    if !on_the_bus {
+        return Ok(false);
+    }
     let player = zbus::blocking::Proxy::new(
         &bus,
-        crate::media_keys::bus_name(pid),
+        name,
         "/org/mpris/MediaPlayer2",
         "org.mpris.MediaPlayer2",
     )?;
     // No answer is waited for: an Encore that hangs must not keep this one around.
-    player.call_noreply("Raise", &())
+    player.call_noreply("Raise", &())?;
+    Ok(true)
 }
 
-/// A message box, in the user's language.
+/// Says that Encore already runs, in the user's language: a message box on Windows, a
+/// notification elsewhere.
 fn say_it_runs() {
+    // Tests show nothing on the desktop.
+    if cfg!(test) {
+        return;
+    }
     crate::i18n::apply(crate::themes::Appearance::load().language.as_deref());
-    let _ = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Info)
-        .set_title("Encore")
-        .set_description(rust_i18n::t!("update.already_running"))
-        .show();
+    let message = rust_i18n::t!("update.already_running");
+    if cfg!(windows) {
+        let _ = rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Info)
+            .set_title("Encore")
+            .set_description(message)
+            .show();
+    } else {
+        let _ = notify_rust::Notification::new()
+            .appname("Encore")
+            .summary(&message)
+            .icon(crate::APP_ID)
+            .show();
+    }
 }
 
 #[cfg(test)]
@@ -185,6 +222,18 @@ mod tests {
             claim_at(&path, Some(until)),
             Instance::Second { .. }
         ));
+        let _ = std::fs::remove_dir_all(path.parent().expect("folder"));
+    }
+
+    #[test]
+    fn a_restarted_one_starts_anyway_when_the_one_before_never_closes() {
+        let path = scratch("hangs");
+        let _hung = try_claim(&path);
+        // Started by hand, it hands over to the one that runs...
+        assert!(matches!(claim_in(&path, None), Instance::Second { .. }));
+        // ...started by that one, which shows no window anymore, it runs without the lock.
+        let wait = Some(Duration::from_millis(250));
+        assert!(matches!(claim_in(&path, wait), Instance::Only(None)));
         let _ = std::fs::remove_dir_all(path.parent().expect("folder"));
     }
 
