@@ -147,9 +147,12 @@ impl App {
                 };
                 // The saved library stays on screen while the new session loads it.
                 self.signing_in_from_window(true);
+                let session = self.sign_outs;
                 Effect::perform(
                     crate::library::sign_in_with_cookie(client, cookie),
-                    |result| Message::Account(crate::account::Event::SignedIn(result)),
+                    move |result| {
+                        Message::Account(crate::account::Event::SignedIn(session, result))
+                    },
                 )
             }
             Err(why) => {

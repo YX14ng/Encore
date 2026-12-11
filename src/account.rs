@@ -40,10 +40,14 @@ pub enum Event {
     PickCookies,
     /// The cookies.txt picked, or `None` if the picker was closed: Encore signs in with it.
     CookiesPicked(Option<String>),
-    /// A sign-in finished: the library, or why not.
-    SignedIn(Result<crate::library::LibraryData, String>),
-    /// The saved session was tried at start.
-    Restored(Result<crate::library::LibraryData, crate::library::RestoreError>),
+    /// A sign-in finished: the library, or why not. The number is how many times the user had
+    /// signed out when it started; a library that comes after another sign-out is dropped.
+    SignedIn(u64, Result<crate::library::LibraryData, String>),
+    /// The saved session was tried at start; numbered like `SignedIn`.
+    Restored(
+        u64,
+        Result<crate::library::LibraryData, crate::library::RestoreError>,
+    ),
     SignOut,
     SignedOut,
 }

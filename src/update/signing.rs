@@ -18,9 +18,11 @@ impl App {
                 };
                 self.account = Account::SigningIn;
                 self.signing_in_from_window(false);
-                return Effect::perform(library::sign_in_with_browser(client, browser), |result| {
-                    Message::Account(Event::SignedIn(result))
-                });
+                let session = self.sign_outs;
+                return Effect::perform(
+                    library::sign_in_with_browser(client, browser),
+                    move |result| Message::Account(Event::SignedIn(session, result)),
+                );
             }
             Event::OpenWindow => {
                 self.account = Account::Waiting;
@@ -37,9 +39,11 @@ impl App {
                 // Loading the library takes a few seconds; say so as soon as the window is gone.
                 self.account = Account::SigningIn;
                 self.signing_in_from_window(true);
-                return Effect::perform(library::sign_in_with_cookie(client, cookie), |result| {
-                    Message::Account(Event::SignedIn(result))
-                });
+                let session = self.sign_outs;
+                return Effect::perform(
+                    library::sign_in_with_cookie(client, cookie),
+                    move |result| Message::Account(Event::SignedIn(session, result)),
+                );
             }
             Event::CookiePathChanged(path) => self.cookie_path = path,
             Event::PickCookies => return pick_cookies(),
@@ -55,11 +59,18 @@ impl App {
                 self.account = Account::SigningIn;
                 self.signing_in_from_window(false);
                 let cookies = account::read_from_file(&self.cookie_path);
-                return Effect::perform(library::sign_in(client, cookies), |result| {
-                    Message::Account(Event::SignedIn(result))
+                let session = self.sign_outs;
+                return Effect::perform(library::sign_in(client, cookies), move |result| {
+                    Message::Account(Event::SignedIn(session, result))
                 });
             }
-            Event::SignedIn(result) => {
+            // Signed out while it loaded: its library must not sign the user back in.
+            Event::SignedIn(session, _) | Event::Restored(session, _)
+                if session != self.sign_outs =>
+            {
+                crate::notes::session("a library loaded after signing out was dropped");
+            }
+            Event::SignedIn(_, result) => {
                 if result.is_err() {
                     return self.library_loaded(result);
                 }
@@ -71,22 +82,22 @@ impl App {
                 let renew = self.start_renewal();
                 return Effect::batch([self.library_loaded(result), renew]);
             }
-            Event::Restored(Ok(data)) => {
+            Event::Restored(_, Ok(data)) => {
                 self.session_log.working(crate::unix_time::seconds());
                 self.session_log.save();
                 self.session_expired = false;
                 let renew = self.start_renewal();
                 return Effect::batch([self.library_loaded(Ok(data)), renew]);
             }
-            Event::Restored(Err(library::RestoreError::Expired)) => {
+            Event::Restored(_, Err(library::RestoreError::Expired)) => {
                 return self.session_rejected();
             }
             Event::SilentSignIn(run, result) => return self.silent_sign_in_done(run, result),
-            Event::Restored(Err(library::RestoreError::NoSession)) => {
+            Event::Restored(_, Err(library::RestoreError::NoSession)) => {
                 self.account = Account::SignedOut;
                 library::clear_cache();
             }
-            Event::Restored(Err(library::RestoreError::Failed(_))) => {
+            Event::Restored(_, Err(library::RestoreError::Failed(_))) => {
                 // Probably offline: keep showing the saved library if there is one.
                 if !matches!(self.account, Account::SignedIn(_)) {
                     self.account = Account::SignedOut;
@@ -103,6 +114,7 @@ impl App {
                 self.session_log.save();
                 self.session_expired = false;
                 self.account = Account::SignedOut;
+                self.sign_outs += 1;
                 library::clear_cache();
                 if let Some(client) = self.online.client() {
                     return Effect::perform(library::sign_out(client), |()| {
@@ -135,6 +147,7 @@ fn pick_cookies() -> Effect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::LibraryData;
 
     #[test]
     fn a_picked_cookies_file_is_used_and_a_closed_picker_changes_nothing() {
@@ -145,5 +158,28 @@ mod tests {
         let picked = "/run/user/1000/doc/1a2b/cookies.txt".to_string();
         let _ = app.account_event(Event::CookiesPicked(Some(picked.clone())));
         assert_eq!(app.cookie_path, picked);
+    }
+
+    #[test]
+    fn a_library_that_loads_after_signing_out_does_not_sign_back_in() {
+        let mut app = App::starting();
+        let before = app.sign_outs;
+        let _ = app.update(Message::Account(Event::SignOut));
+
+        // The saved session was still being checked, and a sign-in loading, when they left.
+        let restored = Event::Restored(before, Ok(LibraryData::default()));
+        let _ = app.update(Message::Account(restored));
+        assert!(matches!(app.account, Account::SignedOut));
+        let signed_in = Event::SignedIn(before, Ok(LibraryData::default()));
+        let _ = app.update(Message::Account(signed_in));
+        assert!(matches!(app.account, Account::SignedOut));
+        let failed = Event::SignedIn(before, Err("no connection".to_string()));
+        let _ = app.update(Message::Account(failed));
+        assert!(matches!(app.account, Account::SignedOut), "nor its error");
+
+        // Signing in again after that works.
+        let again = Event::SignedIn(app.sign_outs, Ok(LibraryData::default()));
+        let _ = app.update(Message::Account(again));
+        assert!(matches!(app.account, Account::SignedIn(_)));
     }
 }

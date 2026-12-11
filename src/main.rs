@@ -230,6 +230,9 @@ struct App {
     shelf_scroll: virtual_list::Scroll,
     /// Renewing the session while Encore is open.
     renewal: renewal::Renewal,
+    /// How many times the user signed out. A library still loading when they do belongs to
+    /// the session they left: it is dropped when it comes, instead of signing them back in.
+    sign_outs: u64,
     /// What the center column shows.
     screen: Screen,
     /// Search, downloads and audio.
@@ -442,8 +445,9 @@ impl App {
                 if !matches!(app.account, Account::SignedIn(_)) {
                     app.account = Account::Checking;
                 }
-                Effect::perform(library::restore(client), |result| {
-                    Message::Account(account::Event::Restored(result))
+                let session = app.sign_outs;
+                Effect::perform(library::restore(client), move |result| {
+                    Message::Account(account::Event::Restored(session, result))
                 })
             }
             None => Effect::none(),
@@ -509,6 +513,7 @@ impl App {
             collection_scroll: virtual_list::Scroll::default(),
             shelf_scroll: virtual_list::Scroll::default(),
             renewal: renewal::Renewal::default(),
+            sign_outs: 0,
             screen: Screen::Home,
             online: Online::new(&audio_settings),
             #[cfg(test)]
