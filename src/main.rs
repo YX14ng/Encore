@@ -26,6 +26,7 @@ mod discord_pipe;
 mod download;
 mod effect;
 mod explore;
+mod failed;
 mod geometry;
 mod glide;
 mod gpu;

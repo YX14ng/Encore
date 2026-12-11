@@ -28,11 +28,12 @@ const MIN_DETAILS_WIDTH: f32 = 280.0;
 /// The title's sizes, largest first: the largest that keeps it within two lines is taken.
 const TITLE_SIZES: [f32; 3] = [34.0, 28.0, 22.0];
 
-/// The collection screen, `width` wide, or its loading or error state. In the user's `own`
-/// playlist, songs can be taken out.
+/// The collection screen, `width` wide, or its loading or error state, which `retry` loads
+/// again. In the user's `own` playlist, songs can be taken out.
 #[expect(clippy::too_many_arguments, reason = "one call site, plain data")]
 pub fn view<'a>(
     width: f32,
+    retry: Option<Message>,
     collection: Option<&'a Collection>,
     status: &'a Status,
     shared: Shared<'a>,
@@ -47,7 +48,12 @@ pub fn view<'a>(
         return crate::artist::view(collection, page, shared, offline);
     }
     let content = match (status, collection) {
-        (Status::Failed(error), _) => column![note(t!("collection.open_failed", error = error))],
+        (Status::Failed(error), _) => {
+            column![crate::failed::view(
+                t!("collection.open_failed", error = error),
+                retry
+            )]
+        }
         (_, Some(collection)) => loaded(width, collection, shared, offline, own, scroll, songs),
         _ => column![note(t!("search.loading"))],
     };

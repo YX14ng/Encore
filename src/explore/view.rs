@@ -19,7 +19,11 @@ pub fn view<'a>(explore: &'a Explore, shared: Shared<'a>) -> Element<'a, Message
     let mut content = column![heading(t!("explore.title"))].spacing(4);
     match (&explore.status, &explore.data) {
         (Status::Failed(error), _) => {
-            content = content.push(padded(note(t!("explore.load_failed", error = error))));
+            let retry = Message::Select(crate::sidebar::NavItem::Explore);
+            content = content.push(padded(crate::failed::view(
+                t!("explore.load_failed", error = error),
+                Some(retry),
+            )));
         }
         (_, Some(data)) => {
             if !data.moods.is_empty() {
@@ -71,7 +75,17 @@ pub fn genre_view<'a>(explore: &'a Explore, shared: Shared<'a>) -> Element<'a, M
     let mut content = column![heading(name)].spacing(4);
     match (&explore.genre_status, &explore.genre) {
         (Status::Failed(error), _) => {
-            content = content.push(padded(note(t!("collection.open_failed", error = error))));
+            let retry = explore.genre_id.clone().map(|id| {
+                Message::Explore(super::Event::OpenGenre(super::Genre {
+                    id,
+                    name: name.to_string(),
+                    color: 0,
+                }))
+            });
+            content = content.push(padded(crate::failed::view(
+                t!("collection.open_failed", error = error),
+                retry,
+            )));
         }
         (Status::Done, Some(page)) if page.sections.is_empty() => {
             content = content.push(padded(note(t!("explore.no_playlists"))));

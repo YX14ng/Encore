@@ -141,6 +141,7 @@ impl App {
                 let own = collection.is_some_and(|collection| self.is_own_playlist(&collection.id));
                 collection::view(
                     layout::center_width(self.window.width, columns),
+                    self.online.opened_from().cloned().map(Message::OpenTile),
                     collection,
                     status,
                     shared,

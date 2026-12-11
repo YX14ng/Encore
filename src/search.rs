@@ -88,7 +88,12 @@ pub fn view(results: Results<'_>) -> Element<'_, Message> {
     match results.status {
         Status::Idle => {}
         Status::Loading => content = content.push(note(t!("search.searching"))),
-        Status::Failed(error) => content = content.push(note(t!("search.failed", error = error))),
+        Status::Failed(error) => {
+            content = content.push(crate::failed::view(
+                t!("search.failed", error = error),
+                Some(Message::Search),
+            ));
+        }
         Status::Done => {
             content = match results.filter {
                 Filter::All => all_sections(content, page, shared),
