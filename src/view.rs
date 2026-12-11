@@ -129,6 +129,7 @@ impl App {
                 home::view(
                     hour,
                     layout::center_width(self.window.width, columns),
+                    self.window.height,
                     self.looks.backdrop.as_ref(),
                     backdrop::zoom_at(seconds),
                     sections,

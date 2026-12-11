@@ -14,7 +14,17 @@ use crate::search::{self, Shared};
 use crate::youtube::{SearchTrack, Tile};
 use crate::{Message, theme};
 
+/// The greeting's height in a tall window.
 const HERO_HEIGHT: f32 = 330.0;
+/// The share of a shorter window the greeting takes, so what is below it stays in sight.
+const HERO_SHARE: f32 = 0.4;
+/// The least height of the greeting.
+const HERO_MIN_HEIGHT: f32 = 200.0;
+
+/// The greeting's height in a window `window_height` tall.
+fn hero_height(window_height: f32) -> f32 {
+    (window_height * HERO_SHARE).clamp(HERO_MIN_HEIGHT, HERO_HEIGHT)
+}
 
 /// The greeting for an hour of the day, from 0 to 23.
 pub fn greeting(hour: u32) -> Cow<'static, str> {
@@ -55,11 +65,12 @@ pub enum Sections<'a> {
 pub fn view<'a>(
     hour: u32,
     width: f32,
+    window_height: f32,
     backdrop: Option<&'a crate::picture::Picture>,
     zoom: f32,
     sections: Sections<'a>,
 ) -> Element<'a, Message> {
-    let content = column![hero(hour, backdrop, zoom)];
+    let content = column![hero(hour, hero_height(window_height), backdrop, zoom)];
     let columns = recent_columns(width);
     let content = match sections {
         Sections::SignedOut { checking: true } => {
@@ -139,36 +150,38 @@ fn personal_recents<'a>(
     Column::with_children(rows).into()
 }
 
-fn hero(hour: u32, backdrop: Option<&crate::picture::Picture>, zoom: f32) -> Element<'_, Message> {
+fn hero(
+    hour: u32,
+    height: f32,
+    backdrop: Option<&crate::picture::Picture>,
+    zoom: f32,
+) -> Element<'_, Message> {
     let background: Element<'_, Message> = match backdrop {
         Some(handle) => image(handle.clone())
             .width(Fill)
-            .height(HERO_HEIGHT)
+            .height(height)
             .content_fit(ContentFit::Cover)
             .scale(zoom)
             .into(),
         None => container(space())
             .width(Fill)
-            .height(HERO_HEIGHT)
+            .height(height)
             .style(|_| theme::panel(theme::hero()))
             .into(),
     };
 
-    let fade = container(space())
-        .width(Fill)
-        .height(HERO_HEIGHT)
-        .style(|_| {
-            let gradient = Linear::new(Degrees(180.0))
-                .add_stop(0.0, theme::center_bg().scale_alpha(0.0))
-                .add_stop(0.6, theme::center_bg().scale_alpha(0.5))
-                .add_stop(1.0, theme::center_bg());
-            container::background(gradient)
-        });
+    let fade = container(space()).width(Fill).height(height).style(|_| {
+        let gradient = Linear::new(Degrees(180.0))
+            .add_stop(0.0, theme::center_bg().scale_alpha(0.0))
+            .add_stop(0.6, theme::center_bg().scale_alpha(0.5))
+            .add_stop(1.0, theme::center_bg());
+        container::background(gradient)
+    });
 
     let greeting = container(text(greeting(hour)).size(40).font(bold()))
         .width(Fill)
-        .height(HERO_HEIGHT)
-        .align_bottom(HERO_HEIGHT)
+        .height(height)
+        .align_bottom(height)
         .padding([22, 32]);
 
     stack![background, fade, greeting].into()
@@ -261,6 +274,13 @@ fn bold() -> Font {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_greeting_leaves_room_in_a_short_window() {
+        assert_eq!(hero_height(1000.0), HERO_HEIGHT);
+        assert_eq!(hero_height(600.0), 240.0);
+        assert_eq!(hero_height(300.0), HERO_MIN_HEIGHT);
+    }
 
     #[test]
     fn recent_songs_take_as_many_columns_as_fit() {
