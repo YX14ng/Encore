@@ -399,7 +399,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs ffmpeg and a song in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn measures_a_song() {
-        let song = std::fs::read_dir(crate::download::cache_dir().join("audio"))
+        let song = std::fs::read_dir(crate::platform::cache_dir().join("audio"))
             .expect("cache dir")
             .filter_map(Result::ok)
             .map(|entry| entry.path())

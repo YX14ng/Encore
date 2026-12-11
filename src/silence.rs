@@ -230,7 +230,7 @@ Input #0, matroska,webm, from 'song.webm':
     #[tokio::test]
     #[ignore = "needs ffmpeg and songs in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     async fn finds_silence() {
-        let songs: Vec<_> = std::fs::read_dir(download::cache_dir().join("audio"))
+        let songs: Vec<_> = std::fs::read_dir(crate::platform::cache_dir().join("audio"))
             .expect("cache dir")
             .filter_map(Result::ok)
             .map(|entry| entry.path())

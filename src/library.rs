@@ -375,7 +375,7 @@ pub async fn restore(rp: RustyPipe) -> Result<LibraryData, RestoreError> {
 }
 
 fn cache_path() -> std::path::PathBuf {
-    account::data_dir().join("library.json")
+    crate::platform::data_dir().join("library.json")
 }
 
 /// The library saved by the last session, shown at startup while it reloads.
@@ -390,7 +390,7 @@ pub fn save_cache(data: &LibraryData) {
     if cfg!(test) {
         return;
     }
-    if account::private_dir(&account::data_dir()).is_err() {
+    if crate::platform::private_dir(&crate::platform::data_dir()).is_err() {
         return;
     }
     // Without the cache the next start just loads from the network.

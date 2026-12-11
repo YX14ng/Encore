@@ -334,7 +334,7 @@ pub fn scrobble_params(listens: &[Scrobble]) -> Vec<(String, String)> {
 
 /// Where the session key and the scrobbles waiting to be sent are kept.
 fn dir() -> PathBuf {
-    account::data_dir().join("lastfm")
+    crate::platform::data_dir().join("lastfm")
 }
 
 /// Reads a JSON file from the Last.fm folder.
@@ -349,7 +349,7 @@ pub fn save<T: Serialize>(name: &str, value: &T) -> Result<(), String> {
         return Ok(());
     }
     let dir = dir();
-    account::private_dir(&dir)?;
+    crate::platform::private_dir(&dir)?;
     crate::store::save_private(&dir.join(name), value)
 }
 

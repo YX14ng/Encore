@@ -103,7 +103,7 @@ impl Disliked {
 }
 
 fn path() -> PathBuf {
-    crate::account::data_dir().join("disliked.json")
+    crate::platform::data_dir().join("disliked.json")
 }
 
 /// Rates song `id` on YouTube Music; `Rating::None` takes a like or dislike back.

@@ -309,7 +309,7 @@ mod tests {
     }
 
     fn cached_song() -> std::path::PathBuf {
-        std::fs::read_dir(crate::download::cache_dir().join("audio"))
+        std::fs::read_dir(crate::platform::cache_dir().join("audio"))
             .expect("cache dir")
             .filter_map(Result::ok)
             .map(|entry| entry.path())
@@ -342,7 +342,7 @@ mod tests {
     #[test]
     #[ignore = "needs libmpv and two songs in the cache; run with ENCORE_TEST_REAL_FOLDERS=1"]
     fn goes_on_without_a_gap() {
-        let songs: Vec<_> = std::fs::read_dir(crate::download::cache_dir().join("audio"))
+        let songs: Vec<_> = std::fs::read_dir(crate::platform::cache_dir().join("audio"))
             .expect("cache dir")
             .filter_map(Result::ok)
             .map(|entry| entry.path())

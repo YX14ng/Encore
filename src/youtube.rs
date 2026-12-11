@@ -91,9 +91,9 @@ pub struct Collection {
 /// A rustypipe client. Its storage holds the session cookies after signing in, so it lives in
 /// Encore's private data folder.
 pub fn client() -> Result<RustyPipe, String> {
-    let storage = crate::account::data_dir().join("rustypipe");
-    crate::account::private_dir(&crate::account::data_dir())?;
-    crate::account::private_dir(&storage)?;
+    let storage = crate::platform::data_dir().join("rustypipe");
+    crate::platform::private_dir(&crate::platform::data_dir())?;
+    crate::platform::private_dir(&storage)?;
     RustyPipe::builder()
         .storage_dir(storage)
         // rustypipe's error reports keep whole answers (the user's library) and signed

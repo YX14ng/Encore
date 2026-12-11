@@ -14,6 +14,7 @@ use std::sync::{Arc, LazyLock, Mutex, Weak};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
+use crate::platform::cache_dir;
 use crate::yt_dlp;
 
 /// Audio formats yt-dlp may leave in the cache, in order of preference.
@@ -94,8 +95,6 @@ impl Source {
         }
     }
 }
-
-pub use crate::platform::cache_dir;
 
 /// The lock of one download (a folder and a song). Playing, preloading and warming up can all
 /// ask for the same song at once; two yt-dlp writing the same `.part` file would spoil it, so
@@ -191,7 +190,7 @@ fn cookies_txt(header: &str, expires: u64) -> String {
 fn write_cookies(header: &str) -> Result<yt_dlp::SecretFile, String> {
     static RUNS: AtomicU64 = AtomicU64::new(0);
     let dir = yt_dlp::cookies_dir();
-    crate::account::private_dir(&dir)?;
+    crate::platform::private_dir(&dir)?;
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let path = dir.join(format!("cookies-{}-{run}.txt", std::process::id()));
     let now = crate::unix_time::seconds();
@@ -212,7 +211,7 @@ pub fn set_offline_folder(folder: Option<PathBuf>) {
 
 /// Where downloads go unless the user chose another folder: `offline` in Encore's data.
 pub fn default_offline_dir() -> PathBuf {
-    crate::account::data_dir().join("offline")
+    crate::platform::data_dir().join("offline")
 }
 
 /// Where downloaded (offline) songs live: kept until the user removes them.
@@ -505,7 +504,7 @@ mod tests {
             cookie,
         };
         let kbps = kbps_of("lYBUbBu4W08", &high).await;
-        let leftovers = std::fs::read_dir(crate::account::data_dir().join("yt-dlp"))
+        let leftovers = std::fs::read_dir(crate::platform::data_dir().join("yt-dlp"))
             .map(|dir| dir.count())
             .unwrap_or(0);
         assert_eq!(leftovers, 0, "a cookies file stayed behind ({kbps} kbit/s)");

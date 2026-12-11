@@ -9,6 +9,7 @@ use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
 use crate::palette::{ENCORE, Palette};
+use crate::platform::config_dir;
 
 /// A theme the user can pick.
 #[derive(Debug, Clone, PartialEq)]
@@ -172,8 +173,6 @@ impl Appearance {
         palette
     }
 }
-
-pub use crate::platform::config_dir;
 
 /// Where custom themes live.
 pub fn themes_dir() -> PathBuf {

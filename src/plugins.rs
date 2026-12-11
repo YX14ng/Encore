@@ -8,7 +8,7 @@ use iced::widget::{column, text, toggler};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
-use crate::themes::config_dir;
+use crate::platform::config_dir;
 use crate::{Message, theme};
 
 /// The optional features.

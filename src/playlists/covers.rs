@@ -17,7 +17,7 @@ pub const EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
 
 /// The folder that holds the covers.
 pub fn dir() -> PathBuf {
-    crate::account::data_dir().join("covers")
+    crate::platform::data_dir().join("covers")
 }
 
 /// Every saved cover, by playlist id, ready to draw.
@@ -77,7 +77,7 @@ fn save_in(dir: &Path, id: &str, source: &Path) -> Result<Picture, String> {
     })?;
     let square = square(&picture).resize_exact(SIDE, SIDE, image::imageops::FilterType::Lanczos3);
 
-    crate::account::private_dir(dir)?;
+    crate::platform::private_dir(dir)?;
     let path = dir.join(format!("{id}.png"));
     let partial = dir.join(format!("{id}.png.part"));
     square

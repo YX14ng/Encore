@@ -11,7 +11,6 @@ use std::path::PathBuf;
 use rustypipe::client::RustyPipe;
 use serde_json::{Value, json};
 
-use crate::download;
 use crate::lyrics::{LyricLine, Lyrics};
 use crate::youtube::SearchTrack;
 
@@ -52,7 +51,7 @@ pub async fn fetch(track: SearchTrack, rp: Option<RustyPipe>) -> Lyrics {
 
 /// Where lyrics and their translations are kept.
 pub(crate) fn cache_dir() -> PathBuf {
-    download::cache_dir().join("lyrics")
+    crate::platform::cache_dir().join("lyrics")
 }
 
 /// The cache file of a song's lyrics. The ".ytm" keeps lyrics found on LRCLIB by older versions

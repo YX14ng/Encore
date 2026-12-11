@@ -212,7 +212,7 @@ mod tests {
     }
 
     fn cached_songs() -> Vec<SongFile> {
-        std::fs::read_dir(crate::download::cache_dir().join("audio"))
+        std::fs::read_dir(crate::platform::cache_dir().join("audio"))
             .expect("cache dir")
             .filter_map(Result::ok)
             .map(|entry| entry.path())

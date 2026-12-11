@@ -13,7 +13,7 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 
-use crate::themes::config_dir;
+use crate::platform::config_dir;
 pub use view::view;
 
 /// The port a session opens unless the user picks another.

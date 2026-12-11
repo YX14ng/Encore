@@ -98,7 +98,7 @@ impl SessionLog {
 
 #[cfg_attr(test, allow(dead_code))]
 fn path() -> PathBuf {
-    crate::account::data_dir().join("session.json")
+    crate::platform::data_dir().join("session.json")
 }
 
 #[cfg(test)]

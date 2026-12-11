@@ -11,6 +11,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::platform::{data_dir, private_dir};
 use rust_i18n::t;
 
 /// A video that has been on YouTube since 2005; yt-dlp needs some URL to run against.
@@ -97,8 +98,6 @@ impl Browser {
         })
     }
 }
-
-pub use crate::platform::{data_dir, private_dir};
 
 /// The folders where Zen keeps its profiles: `~/.config/zen` in recent versions, `~/.zen` in
 /// older ones, the same two inside the Flatpak sandbox, and `%APPDATA%\zen` on Windows.
