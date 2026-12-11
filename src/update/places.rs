@@ -1,10 +1,12 @@
-//! Going to sidebar entries and showing the library once it loads.
+//! Going to sidebar entries, showing the library once it loads, and an album or playlist as its
+//! pages of songs arrive.
 
 use crate::effect::Effect;
 
 use crate::library::{Account, LibraryData, Shelf};
 use crate::sidebar::NavItem;
 
+use crate::youtube::{MoreTracks, Opened, SearchTrack};
 use crate::{App, Screen, library};
 
 impl App {
@@ -76,5 +78,37 @@ impl App {
                 Effect::none()
             }
         }
+    }
+
+    /// The first page of the album or playlist being opened, or why it did not load; the next
+    /// page is asked for at once.
+    pub(super) fn collection_loaded(&mut self, opened: Result<Opened, String>) -> Effect {
+        match opened {
+            Ok(opened) => {
+                let shown = self.online.collection_loaded(Ok(opened.collection));
+                let more = opened
+                    .more
+                    .map_or_else(Effect::none, |more| self.online.load_more(more));
+                Effect::batch([shown, more])
+            }
+            Err(error) => self.online.collection_loaded(Err(error)),
+        }
+    }
+
+    /// One more page of playlist `id`, and the page after it if there is one.
+    pub(super) fn more_tracks(
+        &mut self,
+        id: &str,
+        tracks: Vec<SearchTrack>,
+        more: Option<MoreTracks>,
+    ) -> Effect {
+        // Pages of a playlist that was left are dropped, and stop coming.
+        if self.online.more_tracks_loaded(id, tracks)
+            && let Some(more) = more
+        {
+            let next = self.online.load_more(more);
+            return Effect::batch([next, self.fetch_covers_in_sight()]);
+        }
+        self.fetch_covers_in_sight()
     }
 }

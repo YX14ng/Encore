@@ -129,4 +129,21 @@ impl App {
                 .palette(&self.looks.themes, self.looks.cover_color),
         );
     }
+
+    /// A downloaded picture: kept for offline use if a download wants it, and its colors
+    /// taken if it is the playing song's cover.
+    pub(super) fn image_fetched(&mut self, url: String, bytes: Result<Vec<u8>, String>) -> Effect {
+        let keep = match &bytes {
+            Ok(bytes) if self.offline.wants_image(&url) => {
+                offline::save_image(url.clone(), bytes.clone())
+            }
+            _ => Effect::none(),
+        };
+        let looks = if self.online.image_fetched(url.clone(), bytes) {
+            self.show_cover(&url)
+        } else {
+            Effect::none()
+        };
+        Effect::batch([keep, looks])
+    }
 }
