@@ -243,6 +243,27 @@ mod tests {
             .expect("the server goes on")
     }
 
+    type Server = tokio::sync::mpsc::UnboundedReceiver<host::Event>;
+
+    /// Hosts a session on a free port. The port is free when it is asked for, not kept: a test
+    /// running beside this one may be given the same one and open it first, and then another
+    /// is tried.
+    async fn hosted() -> (u16, Server, host::Host) {
+        for _ in 0..20 {
+            let port = free_port();
+            let config = host::Config {
+                port,
+                token: TOKEN.to_string(),
+                name: "Ana".to_string(),
+            };
+            let mut server = serve(&config);
+            if let host::Event::Ready(host) = heard(&mut server).await {
+                return (port, server, host);
+            }
+        }
+        panic!("no port could be opened");
+    }
+
     fn guest(port: u16, token: &str) -> guest::Config {
         guest::Config {
             invite: invite::Invite {
@@ -256,16 +277,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_guest_joins_and_hears_what_the_host_plays() {
-        let port = free_port();
-        let config = host::Config {
-            port,
-            token: TOKEN.to_string(),
-            name: "Ana".to_string(),
-        };
-        let mut server = serve(&config);
-        let host::Event::Ready(host) = heard(&mut server).await else {
-            panic!("the port did not open");
-        };
+        let (port, mut server, host) = hosted().await;
         let playing = State {
             track: Some(Track {
                 artists: Vec::new(),
@@ -308,16 +320,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_wrong_token_is_turned_away() {
-        let port = free_port();
-        let config = host::Config {
-            port,
-            token: TOKEN.to_string(),
-            name: "Ana".to_string(),
-        };
-        let mut server = serve(&config);
-        let host::Event::Ready(_host) = heard(&mut server).await else {
-            panic!("the port did not open");
-        };
+        let (port, _server, _host) = hosted().await;
         let wrong = "ffffffffffffffffffffffffffffffff";
         let mut client = Box::pin(guest::run(&guest(port, wrong)));
         assert!(matches!(
@@ -328,16 +331,7 @@ mod tests {
 
     #[tokio::test]
     async fn guests_hear_when_the_host_ends_the_session() {
-        let port = free_port();
-        let config = host::Config {
-            port,
-            token: TOKEN.to_string(),
-            name: "Ana".to_string(),
-        };
-        let mut server = serve(&config);
-        let host::Event::Ready(host) = heard(&mut server).await else {
-            panic!("the port did not open");
-        };
+        let (port, server, host) = hosted().await;
         let mut client = Box::pin(guest::run(&guest(port, TOKEN)));
         assert!(matches!(
             next(&mut client).await,
