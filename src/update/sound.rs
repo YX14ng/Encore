@@ -29,6 +29,7 @@ impl App {
             MediaKey::Pause if playing => self.handle(Message::TogglePlay),
             MediaKey::Next => self.handle(Message::Next),
             MediaKey::Previous => self.handle(Message::Previous),
+            MediaKey::Raise => Effect::Window(crate::effect::WindowOp::Raise),
             MediaKey::Play | MediaKey::Pause => Effect::none(),
         }
     }
@@ -86,5 +87,19 @@ impl App {
     pub(super) fn apply_audio(&mut self) {
         self.sound.error = self.online.apply_audio(&self.sound.settings).err();
         self.sound.settings.save();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::effect::WindowOp;
+
+    #[test]
+    fn an_encore_started_while_this_one_runs_gets_this_ones_window_shown() {
+        let mut app = App::starting();
+        let effect = app.media_key(MediaKey::Raise);
+        assert!(matches!(effect, Effect::Window(WindowOp::Raise)));
+        assert!(!app.playback.is_playing, "and nothing else changes");
     }
 }

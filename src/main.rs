@@ -76,6 +76,7 @@ mod shortcuts;
 mod sidebar;
 mod sign_in_window;
 mod silence;
+mod single_instance;
 mod song;
 mod song_menu;
 mod song_order;
@@ -119,6 +120,15 @@ fn main() -> iced::Result {
     if std::env::args().nth(1).as_deref() == Some(sign_in_window::FLAG) {
         std::process::exit(sign_in_window::run());
     }
+    let restarted = std::env::args().any(|argument| argument == single_instance::RESTARTED);
+    // Held until Encore closes.
+    let _only = match single_instance::claim(restarted) {
+        single_instance::Instance::Second { pid } => {
+            single_instance::hand_over(pid);
+            return Ok(());
+        }
+        only @ single_instance::Instance::Only(_) => only,
+    };
     gpu::prefer_vulkan();
     yt_dlp::forget_leftover_cookies();
     cache_limit::trim();

@@ -61,6 +61,13 @@ fn window_task(op: WindowOp) -> Task<Message> {
             ])
         }),
         WindowOp::Quit => iced::exit(),
+        WindowOp::Raise => window::latest().and_then(|id| {
+            Task::batch([
+                window::minimize(id, false),
+                window::gain_focus(id),
+                window::request_user_attention(id, Some(window::UserAttention::Informational)),
+            ])
+        }),
         #[cfg(windows)]
         WindowOp::FindHandle => iced::window::oldest()
             .and_then(iced::window::raw_id::<Message>)

@@ -55,6 +55,9 @@ pub enum WindowOp {
     Restore(Size),
     /// Closes Encore (to restart into a new version).
     Quit,
+    /// Brings the window in front of the others, as far as the desktop lets a window do so by
+    /// itself; where it does not, the window asks for attention.
+    Raise,
     /// Asks for the window's handle, which the Windows media controls need; answers
     /// `Message::MainWindowFound`.
     #[cfg(windows)]

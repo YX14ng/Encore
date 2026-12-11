@@ -196,9 +196,11 @@ async fn run_installer(file: &Path, kind: Kind) -> Result<Outcome, String> {
     }
 }
 
-/// Starts the newly installed Encore; the running one then closes.
+/// Starts the newly installed Encore; the running one then closes, which the new one waits
+/// for (two never run at once).
 pub fn restart() -> std::io::Result<()> {
     std::process::Command::new(crate::platform::own_exe()?)
+        .arg(crate::single_instance::RESTARTED)
         .spawn()
         .map(|_| ())
 }

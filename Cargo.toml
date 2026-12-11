@@ -41,11 +41,13 @@ tokio = { version = "1", features = ["process", "fs", "macros", "rt-multi-thread
 [build-dependencies]
 winresource = "0.1"
 
-# The sign-in window: WebKitGTK on Linux.
+# The sign-in window: WebKitGTK on Linux. zbus (the one iced and souvlaki already bring) asks
+# the Encore that runs to show its window when another is started.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 soup3 = "0.5"
 webkit2gtk = { version = "2", features = ["v2_40"] }
+zbus = "5"
 
 # The sign-in window (WebView2) and Discord's named pipe on Windows.
 [target.'cfg(windows)'.dependencies]
