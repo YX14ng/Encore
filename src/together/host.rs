@@ -190,8 +190,8 @@ async fn serve(
             protocol::cut(&name)
         }
         _ => {
-            let reason = "That invite is not valid any more.".to_string();
-            let _ = protocol::send(&mut write, &ToGuest::Refused { reason }).await;
+            let refusal = protocol::Refusal::InviteExpired.message();
+            let _ = protocol::send(&mut write, &refusal).await;
             return;
         }
     };
@@ -210,8 +210,7 @@ async fn serve(
         }
     };
     let Some((id, names)) = joined else {
-        let reason = "The session is full.".to_string();
-        let _ = protocol::send(&mut write, &ToGuest::Refused { reason }).await;
+        let _ = protocol::send(&mut write, &protocol::Refusal::Full.message()).await;
         return;
     };
     let _ = output.send(Event::Listeners(names)).await;

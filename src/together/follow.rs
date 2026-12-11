@@ -199,7 +199,7 @@ impl App {
     /// The name guests and hosts see: the YouTube profile name, if known.
     fn listener_name(&self) -> String {
         self.profile().map_or_else(
-            || "Encore listener".to_string(),
+            || rust_i18n::t!("together.default_name").into_owned(),
             |profile| profile.name.clone(),
         )
     }

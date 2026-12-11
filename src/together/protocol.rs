@@ -22,9 +22,60 @@ pub enum ToHost {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ToGuest {
-    Welcome { host: String },
-    Refused { reason: String },
+    Welcome {
+        host: String,
+    },
+    Refused {
+        /// In English, for guests before 1.0.2.
+        reason: String,
+        /// Why, for the guest to say in its own language; hosts before 1.0.2 do not send it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<String>,
+    },
     State(State),
+}
+
+/// Why a host turns a guest away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    InviteExpired,
+    Full,
+}
+
+impl Refusal {
+    const ALL: [Self; 2] = [Self::InviteExpired, Self::Full];
+
+    fn code(self) -> &'static str {
+        match self {
+            Self::InviteExpired => "invite_expired",
+            Self::Full => "full",
+        }
+    }
+
+    /// The refusal as the host sends it: the code, and English words for older guests.
+    pub fn message(self) -> ToGuest {
+        let reason = match self {
+            Self::InviteExpired => "That invite is not valid any more.",
+            Self::Full => "The session is full.",
+        };
+        ToGuest::Refused {
+            reason: reason.to_string(),
+            code: Some(self.code().to_string()),
+        }
+    }
+
+    /// What a guest shows for a refusal: its own words for a known `code`, else the host's
+    /// `reason`, cut short.
+    pub fn shown(reason: &str, code: Option<&str>) -> String {
+        let known = Self::ALL
+            .into_iter()
+            .find(|refusal| Some(refusal.code()) == code);
+        match known {
+            Some(Self::InviteExpired) => rust_i18n::t!("together.refused_invite").into_owned(),
+            Some(Self::Full) => rust_i18n::t!("together.refused_full").into_owned(),
+            None => cut(reason),
+        }
+    }
 }
 
 /// What the host is playing.
@@ -213,6 +264,26 @@ mod tests {
         let mut new = track.clone();
         new.artists = vec!["Ado".to_string(); 50];
         assert_eq!(new.checked().expect("valid").artists.len(), MAX_ARTISTS);
+    }
+
+    #[test]
+    fn a_refusal_is_worded_by_the_guest_and_older_hosts_still_understood() {
+        let sent = serde_json::to_string(&Refusal::Full.message()).expect("json");
+        let Ok(ToGuest::Refused { reason, code }) = serde_json::from_str(&sent) else {
+            panic!("a refusal");
+        };
+        assert_eq!(code.as_deref(), Some("full"));
+        assert_eq!(
+            Refusal::shown(&reason, code.as_deref()),
+            rust_i18n::t!("together.refused_full")
+        );
+
+        let old = r#"{"type":"refused","reason":"Go away."}"#;
+        let Ok(ToGuest::Refused { reason, code }) = serde_json::from_str(old) else {
+            panic!("an older host's refusal");
+        };
+        assert_eq!(Refusal::shown(&reason, code.as_deref()), "Go away.");
+        assert_eq!(Refusal::shown("Later.", Some("newer_code")), "Later.");
     }
 
     #[test]

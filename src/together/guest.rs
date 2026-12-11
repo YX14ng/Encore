@@ -80,7 +80,9 @@ async fn follow(config: &Config, output: &mut mpsc::Sender<Event>) -> String {
                 host: protocol::cut(&host),
             },
             Ok(Some(ToGuest::State(state))) => Event::State(state),
-            Ok(Some(ToGuest::Refused { reason })) => return protocol::cut(&reason),
+            Ok(Some(ToGuest::Refused { reason, code })) => {
+                return protocol::Refusal::shown(&reason, code.as_deref());
+            }
             Ok(None) => return t!("together.host_ended").into_owned(),
             Err(error) => return t!("together.connection_lost", error = error).into_owned(),
         };
