@@ -57,6 +57,7 @@ pub fn view<'a>(
         space::horizontal(),
         player::icon_button(
             include_bytes!("../assets/icons/miniplayer.svg"),
+            rust_i18n::t!("tip.mini_player"),
             theme::text_secondary(),
             16.0,
             Some(Message::ToggleMini),

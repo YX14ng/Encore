@@ -105,6 +105,11 @@ impl App {
         .on_press(Message::NowPlaying(Event::Close))
         .padding(8)
         .style(|_, status| theme::flat_button(status, false));
+        let collapse = theme::tip(
+            collapse,
+            rust_i18n::t!("tip.close_page"),
+            iced::widget::tooltip::Position::Bottom,
+        );
 
         let stage = column![
             row![

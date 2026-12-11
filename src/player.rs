@@ -1,7 +1,8 @@
 //! The player bar at the bottom of the center column.
 
-use iced::widget::{button, column, container, image, row, slider, space, text};
+use iced::widget::{button, column, container, image, row, slider, space, text, tooltip};
 use iced::{Center, Color, Element, Fill, border};
+use rust_i18n::t;
 
 use crate::clock::{self, Playback};
 use crate::queue::Repeat;
@@ -92,10 +93,10 @@ fn time_label(label: String) -> Element<'static, Message> {
 
 /// Shuffle, previous, play or pause, next, repeat, like and dislike.
 pub(crate) fn transport(playback: &Playback, controls: Controls) -> Element<'static, Message> {
-    let play_icon: &'static [u8] = if playback.is_playing {
-        include_bytes!("../assets/icons/pause.svg")
+    let (play_icon, play_label): (&'static [u8], _) = if playback.is_playing {
+        (include_bytes!("../assets/icons/pause.svg"), t!("tip.pause"))
     } else {
-        include_bytes!("../assets/icons/play.svg")
+        (include_bytes!("../assets/icons/play.svg"), t!("tip.play"))
     };
     let rating_color = |rating| {
         if controls.rating == rating {
@@ -118,42 +119,49 @@ pub(crate) fn transport(playback: &Playback, controls: Controls) -> Element<'sta
     row![
         icon_button(
             include_bytes!("../assets/icons/shuffle.svg"),
+            t!("tip.shuffle"),
             toggle_color(controls.shuffle),
             18.0,
             Some(Message::ToggleShuffle)
         ),
         icon_button(
             include_bytes!("../assets/icons/previous.svg"),
+            t!("tip.previous"),
             theme::text_primary(),
             18.0,
             controls.has_song.then_some(Message::Previous)
         ),
         icon_button(
             play_icon,
+            play_label,
             theme::text_primary(),
             26.0,
             controls.has_song.then_some(Message::TogglePlay)
         ),
         icon_button(
             include_bytes!("../assets/icons/next.svg"),
+            t!("tip.next"),
             theme::text_primary(),
             18.0,
             controls.has_song.then_some(Message::Next)
         ),
         icon_button(
             repeat_icon,
+            t!("tip.repeat"),
             toggle_color(controls.repeat != Repeat::Off),
             18.0,
             Some(Message::CycleRepeat)
         ),
         icon_button(
             include_bytes!("../assets/icons/dislike.svg"),
+            t!("tip.dislike"),
             rating_color(Rating::Dislike),
             18.0,
             rate(Rating::Dislike)
         ),
         icon_button(
             include_bytes!("../assets/icons/like.svg"),
+            t!("tip.like"),
             rating_color(Rating::Like),
             18.0,
             rate(Rating::Like)
@@ -170,10 +178,13 @@ fn buttons<'a>(
     controls: Controls,
     format: Option<&'a str>,
 ) -> Element<'a, Message> {
-    let volume_icon: &'static [u8] = if controls.muted {
-        include_bytes!("../assets/icons/volume-muted.svg")
+    let (volume_icon, mute_label): (&'static [u8], _) = if controls.muted {
+        (
+            include_bytes!("../assets/icons/volume-muted.svg"),
+            t!("tip.unmute"),
+        )
     } else {
-        include_bytes!("../assets/icons/volume.svg")
+        (include_bytes!("../assets/icons/volume.svg"), t!("tip.mute"))
     };
 
     let transport = transport(playback, controls);
@@ -182,6 +193,7 @@ fn buttons<'a>(
         crate::volume::bar(
             icon_button(
                 volume_icon,
+                mute_label,
                 theme::text_secondary(),
                 18.0,
                 Some(Message::ToggleMute),
@@ -190,24 +202,28 @@ fn buttons<'a>(
         ),
         icon_button(
             include_bytes!("../assets/icons/equalizer.svg"),
+            t!("tip.equalizer"),
             theme::text_secondary(),
             18.0,
             Some(Message::OpenSettings(crate::settings_view::Tab::Audio))
         ),
         icon_button(
             include_bytes!("../assets/icons/video.svg"),
+            t!("tip.video"),
             toggle_color(controls.video),
             18.0,
             controls.can_video.then_some(Message::ToggleVideo)
         ),
         icon_button(
             include_bytes!("../assets/icons/miniplayer.svg"),
+            t!("tip.mini_player"),
             theme::text_secondary(),
             18.0,
             Some(Message::ToggleMini)
         ),
         icon_button(
             include_bytes!("../assets/icons/fullscreen.svg"),
+            t!("tip.full_screen"),
             theme::text_secondary(),
             18.0,
             Some(Message::ToggleImmersive)
@@ -317,19 +333,21 @@ fn toggle_color(on: bool) -> Color {
     }
 }
 
-/// A round button with an icon. Without a message it is drawn but does nothing.
+/// A round button with an icon, named by `label` under the pointer. Without a message it is
+/// drawn but does nothing.
 pub(crate) fn icon_button(
     bytes: &'static [u8],
+    label: impl Into<String>,
     color: Color,
     size: f32,
     on_press: Option<Message>,
 ) -> Element<'static, Message> {
-    button(theme::icon(bytes, color, size))
+    let button = button(theme::icon(bytes, color, size))
         .on_press_maybe(on_press)
         .padding(8)
         .style(|_, status| button::Style {
             border: border::rounded(20),
             ..theme::flat_button(status, false)
-        })
-        .into()
+        });
+    theme::tip(button, label.into(), tooltip::Position::Top)
 }

@@ -151,11 +151,13 @@ fn song<'a>(
             .push((place == Place::Later).then(|| {
                 small_button(
                     include_bytes!("../assets/icons/play-next.svg"),
+                    t!("song_menu.play_next"),
                     Message::QueuePlayNext(index),
                 )
             }))
             .push(small_button(
                 include_bytes!("../assets/icons/close.svg"),
+                t!("song_menu.remove_from_queue"),
                 Message::QueueRemove(index),
             ))
             .spacing(2)
@@ -194,13 +196,17 @@ fn autoplay_switch(on: bool) -> Element<'static, Message> {
         .into()
 }
 
-/// A small icon button inside a song row.
-fn small_button(bytes: &'static [u8], message: Message) -> Element<'static, Message> {
-    button(theme::icon(bytes, theme::text_secondary(), 15.0))
+/// A small icon button inside a song row, named by `label` under the pointer.
+fn small_button(
+    bytes: &'static [u8],
+    label: Cow<'static, str>,
+    message: Message,
+) -> Element<'static, Message> {
+    let button = button(theme::icon(bytes, theme::text_secondary(), 15.0))
         .on_press(message)
         .padding(5)
-        .style(|_, status| theme::flat_button(status, false))
-        .into()
+        .style(|_, status| theme::flat_button(status, false));
+    theme::tip(button, label, iced::widget::tooltip::Position::Left)
 }
 
 fn label(label: Cow<'static, str>) -> Element<'static, Message> {

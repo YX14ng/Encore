@@ -372,21 +372,28 @@ fn song_row<'a>(
         text(duration).size(12).color(theme::text_secondary())
     };
 
-    let add = row_button(include_bytes!("../assets/icons/plus.svg"), move || {
-        Message::AddToQueue(track.clone())
-    });
+    let add = row_button(
+        include_bytes!("../assets/icons/plus.svg"),
+        t!("song_menu.add_to_queue"),
+        move || Message::AddToQueue(track.clone()),
+    );
     let save = row_button(
         include_bytes!("../assets/icons/playlist-add.svg"),
+        t!("song_menu.add_to_playlist"),
         move || Message::Playlist(playlists::Event::OpenAddTo(track.clone())),
     );
     let take_out = in_playlist.map(|id| {
-        row_button(include_bytes!("../assets/icons/close.svg"), move || {
-            Message::Playlist(playlists::Event::Remove {
-                id: id.to_string(),
-                song_id: track.id.clone(),
-                entry: track.entry.clone(),
-            })
-        })
+        row_button(
+            include_bytes!("../assets/icons/close.svg"),
+            t!("song_menu.remove_from_playlist"),
+            move || {
+                Message::Playlist(playlists::Event::Remove {
+                    id: id.to_string(),
+                    song_id: track.id.clone(),
+                    entry: track.entry.clone(),
+                })
+            },
+        )
     });
 
     let cover = picture(track.cover_url.as_deref(), 44.0, false, shared);
@@ -419,15 +426,18 @@ fn song_row<'a>(
     .into()
 }
 
-/// A small icon button at the end of a song row; its message is made only when pressed.
+/// A small icon button at the end of a song row, named by `label` under the pointer; its
+/// message is made only when pressed.
 fn row_button<'a>(
     icon: &'static [u8],
+    label: std::borrow::Cow<'static, str>,
     message: impl Fn() -> Message + 'a,
-) -> button::Button<'a, Message> {
-    button(theme::icon(icon, theme::text_secondary(), 16.0))
+) -> Element<'a, Message> {
+    let button = button(theme::icon(icon, theme::text_secondary(), 16.0))
         .on_press_with(message)
         .padding(6)
-        .style(|_, status| theme::flat_button(status, false))
+        .style(|_, status| theme::flat_button(status, false));
+    theme::tip(button, label, iced::widget::tooltip::Position::Left)
 }
 
 /// A horizontal row of cards.

@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use iced::widget::{button, container, pick_list, row, text, text_input, tooltip};
+use iced::widget::{button, pick_list, row, text, text_input, tooltip};
 use iced::{Center, Element, border};
 use rust_i18n::t;
 
@@ -224,7 +224,7 @@ pub fn toolbar(order: &SongOrder, total: usize) -> Element<'_, Message> {
     } else {
         ("\u{2191}", t!("songs.ascending"))
     };
-    let reverse = tooltip(
+    let reverse = theme::tip(
         button(text(arrow).size(16))
             .on_press(Message::SongOrder(Event::Reverse))
             .padding([6, 12])
@@ -233,9 +233,7 @@ pub fn toolbar(order: &SongOrder, total: usize) -> Element<'_, Message> {
                 style.border = border::rounded(18).color(theme::line()).width(1);
                 style
             }),
-        container(text(label).size(12))
-            .padding([3, 8])
-            .style(|_| theme::panel(theme::hero()).border(border::rounded(6))),
+        label,
         tooltip::Position::Bottom,
     );
     let shown = order.shown(total);

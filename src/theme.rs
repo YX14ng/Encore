@@ -1,6 +1,6 @@
 //! Encore's colors and shared styles.
 
-use iced::widget::{button, container, slider, svg, toggler};
+use iced::widget::{button, container, slider, svg, text, toggler, tooltip};
 use iced::{Background, Color, Font, Theme, border};
 
 /// The app's typeface, bundled in `assets/fonts/`.
@@ -144,4 +144,16 @@ pub fn switch(theme: &Theme, status: toggler::Status) -> toggler::Style {
         style.background = accent().into();
     }
     style
+}
+
+/// `content` with `label` beside it at `position` while the pointer rests on it.
+pub fn tip<'a, Message: 'a>(
+    content: impl Into<iced::Element<'a, Message>>,
+    label: impl text::IntoFragment<'a>,
+    position: tooltip::Position,
+) -> iced::Element<'a, Message> {
+    let label = container(text(label).size(12))
+        .padding([3, 8])
+        .style(|_| panel(hero()).border(border::rounded(6)));
+    tooltip(content, label, position).gap(4).into()
 }

@@ -2,8 +2,8 @@
 //! picked on the audio screen), and its percentage, shown while the pointer is over it.
 
 use crate::geometry::Scroll;
-use iced::widget::{container, mouse_area, row, slider, text, tooltip};
-use iced::{Center, Element, border};
+use iced::widget::{mouse_area, row, slider, tooltip};
+use iced::{Center, Element};
 
 use crate::player::Controls;
 use crate::{Message, theme};
@@ -47,10 +47,11 @@ pub fn bar(mute: Element<'static, Message>, controls: Controls) -> Element<'stat
         .width(90)
         .height(14)
         .style(|_, status| theme::thin_slider(status, theme::text_secondary()));
-    let percent = container(text(format!("{}%", volume.round() as u32)).size(12))
-        .padding([3, 8])
-        .style(|_| theme::panel(theme::hero()).border(border::rounded(6)));
-    let slider = tooltip(slider, percent, tooltip::Position::Top);
+    let slider = theme::tip(
+        slider,
+        format!("{}%", volume.round() as u32),
+        tooltip::Position::Top,
+    );
     mouse_area(row![mute, slider].align_y(Center))
         .on_scroll(|delta| Message::VolumeScrolled(delta.into()))
         .into()
