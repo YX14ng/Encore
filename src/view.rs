@@ -139,6 +139,7 @@ impl App {
                 let (collection, status, shared) = self.online.collection();
                 let own = collection.is_some_and(|collection| self.is_own_playlist(&collection.id));
                 collection::view(
+                    layout::center_width(self.window.width, columns),
                     collection,
                     status,
                     shared,

@@ -19,9 +19,20 @@ pub const SCROLL_ID: &str = "collection";
 /// covered by the overscan.
 const LIST_TOP: f32 = 28.0 + 180.0 + 24.0 + 38.0 + 24.0;
 
-/// The collection screen, or its loading or error state. In the user's `own` playlist, songs
-/// can be taken out.
+/// The side of the cover in the header.
+const COVER: f32 = 180.0;
+/// The padding around the screen's content, left and right.
+const PADDING: f32 = 32.0;
+/// Below this width beside the cover for the title and buttons, the cover goes above them.
+const MIN_DETAILS_WIDTH: f32 = 280.0;
+/// The title's sizes, largest first: the largest that keeps it within two lines is taken.
+const TITLE_SIZES: [f32; 3] = [34.0, 28.0, 22.0];
+
+/// The collection screen, `width` wide, or its loading or error state. In the user's `own`
+/// playlist, songs can be taken out.
+#[expect(clippy::too_many_arguments, reason = "one call site, plain data")]
 pub fn view<'a>(
+    width: f32,
     collection: Option<&'a Collection>,
     status: &'a Status,
     shared: Shared<'a>,
@@ -37,11 +48,11 @@ pub fn view<'a>(
     }
     let content = match (status, collection) {
         (Status::Failed(error), _) => column![note(t!("collection.open_failed", error = error))],
-        (_, Some(collection)) => loaded(collection, shared, offline, own, scroll, songs),
+        (_, Some(collection)) => loaded(width, collection, shared, offline, own, scroll, songs),
         _ => column![note(t!("search.loading"))],
     };
 
-    scrollable(content.spacing(24).padding([28, 32]))
+    scrollable(content.spacing(24).padding([28.0, PADDING]))
         .id(SCROLL_ID)
         .on_scroll(|viewport| {
             Message::CollectionScrolled(Scroll {
@@ -54,6 +65,7 @@ pub fn view<'a>(
 }
 
 fn loaded<'a>(
+    width: f32,
     collection: &'a Collection,
     shared: Shared<'a>,
     offline: &'a Offline,
@@ -69,12 +81,23 @@ fn loaded<'a>(
         TileKind::Radio => t!("collection.kind_mix"),
     };
 
+    let content_width = (width - 2.0 * PADDING).max(0.0);
+    let beside = content_width - COVER - 24.0 >= MIN_DETAILS_WIDTH;
+    let details_width = if beside {
+        content_width - COVER - 24.0
+    } else {
+        content_width
+    };
+
     let details = column![
         text(kind).size(11).color(theme::text_secondary()),
-        text(&collection.title).size(34).font(Font {
-            weight: Weight::Bold,
-            ..theme::INTER
-        }),
+        text(&collection.title)
+            .size(title_size(&collection.title, details_width))
+            .wrapping(text::Wrapping::WordOrGlyph)
+            .font(Font {
+                weight: Weight::Bold,
+                ..theme::INTER
+            }),
         text(&collection.subtitle)
             .size(13)
             .color(theme::text_secondary()),
@@ -84,7 +107,10 @@ fn loaded<'a>(
         space().height(8),
         play_buttons(&collection.tracks, songs.order())
             .push(download_button(collection, offline))
-            .push((collection.kind == TileKind::Playlist).then(|| cover_button(collection))),
+            .push((collection.kind == TileKind::Playlist).then(|| cover_button(collection)))
+            // Long labels (German, Russian) go on to a second line rather than out of sight.
+            .wrap()
+            .vertical_spacing(8),
     ]
     .push(
         offline
@@ -93,18 +119,19 @@ fn loaded<'a>(
     )
     .spacing(4);
 
-    let header = row![
-        search::cover_picture(
-            &collection.id,
-            collection.image_url.as_deref(),
-            180.0,
-            round,
-            shared
-        ),
-        details
-    ]
-    .spacing(24)
-    .align_y(Center);
+    let cover = search::cover_picture(
+        &collection.id,
+        collection.image_url.as_deref(),
+        COVER,
+        round,
+        shared,
+    );
+    // In a narrow window the cover goes above, so the title keeps room to be read.
+    let header: Element<'a, Message> = if beside {
+        row![cover, details].spacing(24).align_y(Center).into()
+    } else {
+        column![cover, details].spacing(16).into()
+    };
 
     if collection.tracks.is_empty() {
         return column![header, note(t!("collection.no_songs"))].width(Fill);
@@ -119,6 +146,20 @@ fn loaded<'a>(
     };
 
     column![header, song_order::toolbar(songs, total), list].width(Fill)
+}
+
+/// The largest title size at which `title` takes at most two lines of `width`.
+fn title_size(title: &str, width: f32) -> f32 {
+    // In ems: Inter's bold letters average a little over half their size, CJK ones a whole.
+    let ems: f32 = title
+        .chars()
+        .map(|c| if c >= '\u{2e80}' { 1.0 } else { 0.56 })
+        .sum();
+    let lines = |size: f32| (ems * size / width.max(1.0)).ceil();
+    TITLE_SIZES
+        .into_iter()
+        .find(|&size| lines(size) <= 2.0)
+        .unwrap_or(TITLE_SIZES[TITLE_SIZES.len() - 1])
 }
 
 /// The songs of the collection in sight when scrolled to `scroll`.
@@ -271,4 +312,23 @@ pub(crate) fn download_button<'a>(
         style
     })
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_title_gets_smaller_to_stay_within_two_lines() {
+        assert_eq!(title_size("Route 40", 500.0), 34.0);
+        let long = "Saigonikaidanwo (Special Edition) [Deluxe Anniversary Remaster]";
+        assert_eq!(title_size(long, 900.0), 34.0, "room for it");
+        assert_eq!(title_size(long, 560.0), 28.0);
+        assert_eq!(
+            title_size(long, 300.0),
+            22.0,
+            "the smallest, even past two lines"
+        );
+        assert!(title_size("最後に階段を上る日のためのスペシャルエディション", 400.0) < 34.0);
+    }
 }
