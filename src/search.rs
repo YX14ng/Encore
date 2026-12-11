@@ -336,13 +336,10 @@ fn song_row<'a>(
     let track = &tracks[index];
     // One line each, cut at the row's edge: long titles must not stretch the row.
     let details = column![
-        text(&track.title)
-            .size(14)
-            .wrapping(iced::widget::text::Wrapping::None),
-        text(subtitle(track))
+        crate::ellipsis::line(&track.title).size(14),
+        crate::ellipsis::line(subtitle(track))
             .size(12)
-            .color(theme::text_secondary())
-            .wrapping(iced::widget::text::Wrapping::None),
+            .color(theme::text_secondary()),
     ]
     .spacing(2)
     .width(Fill)
@@ -482,13 +479,10 @@ fn card_parts<'a>(
     let content = column![
         cover_picture(id, image_url, CARD_SIZE, round, shared),
         space().height(6),
-        text(title)
-            .size(13)
-            .wrapping(iced::widget::text::Wrapping::None),
-        text(subtitle)
+        crate::ellipsis::line(title).size(13),
+        crate::ellipsis::line(subtitle)
             .size(12)
-            .color(theme::text_secondary())
-            .wrapping(iced::widget::text::Wrapping::None),
+            .color(theme::text_secondary()),
     ]
     .width(CARD_SIZE)
     .clip(true);

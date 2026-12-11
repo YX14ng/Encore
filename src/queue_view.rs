@@ -120,11 +120,10 @@ fn song<'a>(
         return space().into();
     };
     let details = column![
-        text(&track.title).size(13).wrapping(text::Wrapping::None),
-        text(subtitle(track))
+        crate::ellipsis::line(&track.title).size(13),
+        crate::ellipsis::line(subtitle(track))
             .size(12)
-            .color(theme::text_secondary())
-            .wrapping(text::Wrapping::None),
+            .color(theme::text_secondary()),
     ]
     .spacing(2)
     .width(Fill)

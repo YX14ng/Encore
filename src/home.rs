@@ -4,7 +4,6 @@ use std::borrow::Cow;
 
 use iced::font::Weight;
 use iced::gradient::Linear;
-use iced::widget::text::Wrapping;
 use iced::widget::{Column, Row, column, container, image, row, scrollable, space, stack, text};
 use iced::{ContentFit, Degrees, Element, Fill, Font};
 use rust_i18n::t;
@@ -207,11 +206,10 @@ fn recents_grid(recents: &[Card], columns: usize) -> Element<'_, Message> {
 
 fn recent_row(card: &Card) -> Element<'_, Message> {
     let details = column![
-        text(&card.title).size(14).wrapping(Wrapping::None),
-        text(&card.subtitle)
+        crate::ellipsis::line(&card.title).size(14),
+        crate::ellipsis::line(&card.subtitle)
             .size(12)
-            .color(theme::text_secondary())
-            .wrapping(Wrapping::None),
+            .color(theme::text_secondary()),
     ]
     .spacing(2)
     .width(Fill)
@@ -245,11 +243,10 @@ fn mix_card(card: &Card) -> Element<'_, Message> {
     column![
         cover(card, 150.0),
         space().height(8),
-        text(&card.title).size(13),
-        text(&card.subtitle)
+        crate::ellipsis::line(&card.title).size(13),
+        crate::ellipsis::line(&card.subtitle)
             .size(12)
-            .color(theme::text_secondary())
-            .wrapping(Wrapping::None),
+            .color(theme::text_secondary()),
     ]
     .width(150)
     .clip(true)

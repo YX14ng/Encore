@@ -2,7 +2,7 @@
 //! above other windows until the user expands it again.
 
 use iced::font::Weight;
-use iced::widget::{column, container, image, row, space, stack, text};
+use iced::widget::{column, container, image, row, space, stack};
 use iced::{Center, ContentFit, Element, Fill, Font, Size, border};
 
 use crate::clock::Playback;
@@ -35,19 +35,17 @@ pub fn view<'a>(
             .into(),
     };
     let details = column![
-        text(&song.title)
+        crate::ellipsis::line(&song.title)
             .size(16)
             .font(Font {
                 weight: Weight::Bold,
                 ..theme::INTER
             })
-            .wrapping(text::Wrapping::None)
             .width(Fill)
             .align_x(Center),
-        text(song.byline())
+        crate::ellipsis::line(song.byline())
             .size(12)
             .color(theme::text_secondary())
-            .wrapping(text::Wrapping::None)
             .width(Fill)
             .align_x(Center),
     ]

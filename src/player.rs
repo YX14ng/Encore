@@ -273,9 +273,7 @@ fn now_playing<'a>(song: &'a Song, format: Option<&'a str>, loading: bool) -> El
         ]
     } else {
         column![
-            text(&song.title)
-                .size(14)
-                .wrapping(iced::widget::text::Wrapping::None),
+            crate::ellipsis::line(&song.title).size(14),
             crate::artist_links::byline(song, 12.0, theme::text_secondary()),
         ]
     }

@@ -188,10 +188,9 @@ pub fn view(menu: &Menu, window: Size) -> Element<'_, Message> {
     };
 
     let mut list = Column::new().push(
-        text(&menu.track.title)
+        crate::ellipsis::line(&menu.track.title)
             .size(12)
-            .color(theme::text_secondary())
-            .wrapping(text::Wrapping::None),
+            .color(theme::text_secondary()),
     );
     for (number, group) in groups.into_iter().enumerate() {
         if number > 0 {

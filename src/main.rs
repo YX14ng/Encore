@@ -25,6 +25,7 @@ mod discord_ipc;
 mod discord_pipe;
 mod download;
 mod effect;
+mod ellipsis;
 mod explore;
 mod failed;
 mod geometry;
