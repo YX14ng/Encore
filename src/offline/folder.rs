@@ -1,10 +1,12 @@
 //! Moving the downloads to another folder, when the user picks one in the settings. Only
-//! Encore's own files move: its lists, its covers and songs named by their video id. Anything
-//! else the folder holds (it may be the user's music folder) stays where it is. Files are
+//! Encore's own files move: its lists, its covers and the songs its list of downloads names.
+//! Anything else the folder holds (it may be the user's music or videos folder, with files of
+//! its own that happen to be named like a video id) stays where it is. Files are
 //! renamed when both folders are on the same disk, else copied whole and then deleted, and the
 //! list of downloads is merged with any the new folder already holds, so pointing Encore back at
 //! an older downloads folder keeps both.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use rust_i18n::t;
@@ -29,6 +31,7 @@ fn move_all(from: &Path, to: &Path) -> Result<(), String> {
         return Ok(());
     }
 
+    let songs = listed_songs(from);
     let index = merged::<Collection>(from, to, INDEX, |collection| collection.id.clone());
     let pending = merged::<String>(from, to, PENDING, String::clone);
     for entry in std::fs::read_dir(from).map_err(|error| describe(from, &error))? {
@@ -37,7 +40,7 @@ fn move_all(from: &Path, to: &Path) -> Result<(), String> {
         let path = entry.path();
         if name == IMAGES && path.is_dir() {
             move_images(&path, &to.join(IMAGES))?;
-        } else if is_song_file(&name) && path.is_file() {
+        } else if is_song_file(&name, &songs) && path.is_file() {
             move_file(&path, &to.join(&name))?;
         }
     }
@@ -62,7 +65,7 @@ fn merged<T: serde::Serialize + serde::de::DeserializeOwned>(
     key: impl Fn(&T) -> String,
 ) -> Vec<T> {
     let mut list: Vec<T> = read_json(&to.join(name)).unwrap_or_default();
-    let known: std::collections::HashSet<String> = list.iter().map(&key).collect();
+    let known: HashSet<String> = list.iter().map(&key).collect();
     let moved: Vec<T> = read_json(&from.join(name)).unwrap_or_default();
     list.extend(moved.into_iter().filter(|item| !known.contains(&key(item))));
     list
@@ -87,12 +90,22 @@ fn move_images(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// A song Encore downloaded: `<video id>.<audio extension>`.
-fn is_song_file(name: &std::ffi::OsStr) -> bool {
+/// The ids of the songs that the list of downloads in `dir` names.
+fn listed_songs(dir: &Path) -> HashSet<String> {
+    let index: Vec<Collection> = read_json(&dir.join(INDEX)).unwrap_or_default();
+    index
+        .into_iter()
+        .flat_map(|collection| collection.tracks)
+        .map(|track| track.id)
+        .collect()
+}
+
+/// A song Encore downloaded: `<video id>.<audio extension>`, of a song in `songs`.
+fn is_song_file(name: &std::ffi::OsStr, songs: &HashSet<String>) -> bool {
     let Some((id, extension)) = name.to_str().and_then(|name| name.rsplit_once('.')) else {
         return false;
     };
-    crate::youtube::is_video_id(id) && crate::download::AUDIO_EXTENSIONS.contains(&extension)
+    songs.contains(id) && crate::download::AUDIO_EXTENSIONS.contains(&extension)
 }
 
 /// Moves a file, keeping whatever `target` already has. When `target` differs in size, the
@@ -129,13 +142,27 @@ mod tests {
     use crate::youtube::TileKind;
 
     fn collection(id: &str) -> Collection {
+        with_songs(id, &[])
+    }
+
+    fn with_songs(id: &str, songs: &[&str]) -> Collection {
+        let song = |id: &&str| crate::youtube::SearchTrack {
+            artists: Vec::new(),
+            id: (*id).to_string(),
+            title: (*id).to_string(),
+            artist: String::new(),
+            album: String::new(),
+            duration: 200,
+            cover_url: None,
+            entry: None,
+        };
         Collection {
             id: id.to_string(),
             kind: TileKind::Playlist,
             title: id.to_string(),
             subtitle: String::new(),
             image_url: None,
-            tracks: Vec::new(),
+            tracks: songs.iter().map(song).collect(),
             artist: None,
         }
     }
@@ -156,7 +183,8 @@ mod tests {
         std::fs::write(from.join("sssssssssss.webm"), b"new").expect("song");
         std::fs::write(from.join("images").join("00000000000000c1"), b"c").expect("cover");
         std::fs::write(to.join("sssssssssss.webm"), b"had").expect("song");
-        write_json(&from.join(INDEX), &vec![collection("x"), collection("y")]).expect("index");
+        let x = with_songs("x", &["aaaaaaaaaaa", "sssssssssss"]);
+        write_json(&from.join(INDEX), &vec![x, collection("y")]).expect("index");
         write_json(&from.join(PENDING), &vec!["y".to_string()]).expect("pending");
         write_json(&to.join(INDEX), &vec![collection("y"), collection("z")]).expect("index");
 
@@ -190,6 +218,10 @@ mod tests {
         std::fs::write(from.join("cover.jpg"), b"mine").expect("music");
         std::fs::write(from.join("images").join("holiday.png"), b"mine").expect("photo");
         std::fs::write(from.join("dQw4w9WgXcQ.opus"), b"song").expect("song");
+        // Named like a video id, but no download: the user's own video.
+        std::fs::write(from.join("Holiday2023.mp4"), b"mine").expect("video");
+        let album = with_songs("album", &["dQw4w9WgXcQ", "kkkkkkkkkkk"]);
+        write_json(&from.join(INDEX), &vec![album]).expect("index");
         std::fs::create_dir_all(&to).expect("to");
         std::fs::write(to.join("cover.jpg"), b"other").expect("same name");
         std::fs::write(to.join("kkkkkkkkkkk.webm"), b"whole song").expect("song");
@@ -209,6 +241,11 @@ mod tests {
             std::fs::read(from.join("cover.jpg")).expect("kept"),
             b"mine"
         );
+        assert_eq!(
+            std::fs::read(from.join("Holiday2023.mp4")).expect("kept"),
+            b"mine"
+        );
+        assert!(!to.join("Holiday2023.mp4").exists());
         assert_eq!(
             std::fs::read(from.join("images").join("holiday.png")).expect("kept"),
             b"mine"
