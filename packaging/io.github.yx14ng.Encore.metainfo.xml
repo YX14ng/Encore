@@ -32,27 +32,27 @@
   <screenshots>
     <screenshot type="default">
       <caption>The home screen, with the lyrics beside it</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/home.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.5/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The now playing page with synced lyrics</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/now-playing.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.5/docs/screenshots/now-playing.png</image>
     </screenshot>
     <screenshot>
       <caption>The full screen view with the visualizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/full-screen.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.5/docs/screenshots/full-screen.png</image>
     </screenshot>
     <screenshot>
       <caption>An album</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/album.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.5/docs/screenshots/album.png</image>
     </screenshot>
     <screenshot>
       <caption>An artist's page</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/artist.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.5/docs/screenshots/artist.png</image>
     </screenshot>
     <screenshot>
       <caption>Sound settings: output, quality and equalizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.4/docs/screenshots/sound.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.5/docs/screenshots/sound.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1">
@@ -71,6 +71,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="1.0.5" date="2026-12-11">
+      <description>
+        <p>The window has a smallest size, the side panels make way before the player bar runs out of room, and the now playing page and the full screen view fit a small window, with the cover shrinking so the title and Exit stay in sight. Buttons that cannot be pressed look faded, and messages show clear of the player bar, in full screen and in the mini player too. Back and Forward bring a list back where it was scrolled. Playlist dialogs close with Escape and start in the name field. Lyrics that fail to load offer to try again instead of saying there are none. Finished downloads ask before they are removed, downloads on their way can be cancelled, and their cards say how far they got. Empty library screens say what would be there, search suggestions go away with Escape, and the results keep the title of what was searched. Long playlist names and menu choices end in an ellipsis instead of wrapping, errors look alike in a red of their own, and failures are explained in your language.</p>
+      </description>
+    </release>
     <release version="1.0.4" date="2026-12-11">
       <description>
         <p>The mouse's side buttons go back and forward through the screens, as in a browser, and so do Alt+← and Alt+→; Back first closes a menu or a dialog that is open. Starting Encore while it already runs shows the window of the one running instead of opening a second one, which would overwrite what the first one saves. While the first song of an album is still downloading, Pause is no longer ignored and "Add to queue" and "Play next" no longer replace the album. A cover that fails to download is asked for again after a while instead of many times a second. Moving the downloads folder leaves your own files in it alone. Skipping disliked songs no longer goes round for ever with repeat on, and a disliked song at the end of the queue gives way to autoplay. Signing out while the library is still loading no longer signs you back in. In Listen Together a guest follows a host that changes songs without rest at a pace, instead of downloading every one of them, and one address can no longer keep every waiting place of a host taken. Encore only talks to a Discord socket that is your own.</p>
