@@ -417,13 +417,12 @@ impl Offline {
     }
 
     /// Every saved cover of the downloaded collections, to show them without a connection.
-    pub fn saved_images(&self) -> Vec<(String, Vec<u8>)> {
+    pub fn saved_images(&self) -> Vec<(String, PathBuf)> {
         let urls: HashSet<&str> = self.collections.iter().flat_map(image_urls).collect();
+        let dir = images_dir();
         urls.into_iter()
-            .filter_map(|url| {
-                let bytes = std::fs::read(images_dir().join(image_file_name(url))).ok()?;
-                Some((url.to_string(), bytes))
-            })
+            .map(|url| (url.to_string(), dir.join(image_file_name(url))))
+            .filter(|(_, path)| path.is_file())
             .collect()
     }
 

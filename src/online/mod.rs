@@ -65,8 +65,9 @@ pub struct Online {
     /// What the results on screen were searched for: the search box may say something else
     /// by now.
     searched: String,
-    /// The images downloaded, ready to draw. Their files stay in the disk cache, where
-    /// `image_bytes` reads them for the few uses that need the bytes.
+    /// The images downloaded, ready to draw: their files in the disk cache (read when drawn), or
+    /// their bytes when a file could not be written. `download::cached_image` reads the files
+    /// for the few uses that need the bytes.
     images: HashMap<String, crate::picture::Picture>,
     requested_images: HashSet<String>,
     /// Images whose download failed, and when each may be asked for again. Without the wait
@@ -303,10 +304,11 @@ impl Online {
     }
 
     /// Adds images that are already on disk (covers of downloads).
-    pub fn seed_images(&mut self, images: Vec<(String, Vec<u8>)>) {
-        for (url, bytes) in images {
+    pub fn seed_images(&mut self, images: Vec<(String, std::path::PathBuf)>) {
+        // Read from the file when first drawn: starting up reads none of them.
+        for (url, path) in images {
             self.images
-                .insert(url.clone(), crate::picture::Picture::encoded(bytes));
+                .insert(url.clone(), crate::picture::Picture::file(path));
             self.requested_images.insert(url);
         }
     }
@@ -349,8 +351,15 @@ impl Online {
             .playing_track()
             .is_some_and(|track| track.cover_url.as_deref() == Some(url.as_str()))
             || self.large_cover.as_deref() == Some(url.as_str());
-        self.images
-            .insert(url, crate::picture::Picture::encoded(bytes));
+        // Once in the disk cache the image is drawn from its file: only what is on screen is
+        // in memory (iced's own cache of decoded images), not every image seen since starting.
+        let path = download::image_cache_path(&url);
+        let picture = if path.is_file() {
+            crate::picture::Picture::file(path)
+        } else {
+            crate::picture::Picture::encoded(bytes)
+        };
+        self.images.insert(url, picture);
         playing
     }
 

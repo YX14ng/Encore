@@ -339,6 +339,8 @@ const MAX_SMALL_FILE: usize = 16 * 1024 * 1024;
 pub async fn bytes(url: String) -> Result<Vec<u8>, String> {
     let cached = image_cache_path(&url);
     if let Ok(bytes) = tokio::fs::read(&cached).await {
+        // So trimming the cache keeps the images shown lately, not the ones downloaded lately.
+        crate::cache_limit::mark_used(&cached);
         return Ok(bytes);
     }
 

@@ -132,7 +132,7 @@ fn main() -> iced::Result {
     };
     gpu::prefer_vulkan();
     yt_dlp::forget_leftover_cookies();
-    cache_limit::trim();
+    cache_limit::trim_in_background();
     iced::application(
         || {
             let (app, effect) = App::boot();

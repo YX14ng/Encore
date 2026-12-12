@@ -5,12 +5,31 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-/// Deletes the least recently used files of each cache until it fits its size. It runs before
-/// anything plays, so no file in use goes.
-pub fn trim() {
-    for (dir, limit) in crate::download::caches() {
-        trim_to(&dir, limit);
+/// Deletes the least recently used files of each cache until it fits its size, on a thread of
+/// its own so the window does not wait for it. A file used since it was looked at stays.
+pub fn trim_in_background() {
+    let trim = || {
+        for (dir, limit) in crate::download::caches() {
+            trim_to(&dir, limit);
+        }
+    };
+    // Without a thread it runs here: an unlikely failure better not lose the trim.
+    if std::thread::Builder::new()
+        .name("cache-trim".into())
+        .spawn(trim)
+        .is_err()
+    {
+        trim();
     }
+}
+
+/// Deletes `path` if it was last used at `modified`, as when the folder was read; one played
+/// (and marked as used) since stays. Returns whether it went.
+fn remove_unless_used(path: &Path, modified: SystemTime) -> bool {
+    let unchanged = std::fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .is_ok_and(|now| now == modified);
+    unchanged && std::fs::remove_file(path).is_ok()
 }
 
 /// Marks `path` as just used, so trimming keeps it longer than the songs not heard in a while.
@@ -33,11 +52,11 @@ fn trim_to(dir: &Path, limit: u64) {
         .collect();
     let mut total: u64 = files.iter().map(|(_, size, _)| size).sum();
     files.sort_by_key(|(modified, _, _)| *modified);
-    for (_, size, path) in files {
+    for (modified, size, path) in files {
         if total <= limit {
             break;
         }
-        if std::fs::remove_file(&path).is_ok() {
+        if remove_unless_used(&path, modified) {
             total -= size;
         }
     }
@@ -47,6 +66,29 @@ fn trim_to(dir: &Path, limit: u64) {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn a_file_used_after_the_folder_was_read_stays() {
+        let path = std::env::temp_dir().join(format!("encore-trim-{}", std::process::id()));
+        std::fs::write(&path, [0; 10]).expect("write");
+        let then = SystemTime::now() - Duration::from_secs(3600);
+        File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(then))
+            .expect("age");
+        let read_at = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .expect("mtime");
+        mark_used(&path);
+        assert!(!remove_unless_used(&path, read_at));
+        assert!(path.exists());
+        let now = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .expect("mtime");
+        assert!(remove_unless_used(&path, now));
+        assert!(!path.exists());
+    }
 
     #[test]
     fn the_files_used_least_recently_go_first() {
