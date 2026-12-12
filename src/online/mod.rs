@@ -418,11 +418,18 @@ impl Online {
 
     /// Shows a collection that is already known (a download), without asking YouTube.
     pub fn show_collection(&mut self, collection: Collection) -> Effect {
+        Effect::batch([self.show_collection_in_place(collection), to_top()])
+    }
+
+    /// Shows a collection that is already loaded, leaving the list where it is scrolled to:
+    /// the same collection again after a change, or one Back or Forward goes to, which the app
+    /// scrolls to where it was left.
+    pub fn show_collection_in_place(&mut self, collection: Collection) -> Effect {
         self.leave_collection();
         self.play_when_loaded = false;
         self.opening = None;
         self.opened_from = None;
-        Effect::batch([self.collection_loaded(Ok(collection)), to_top()])
+        self.collection_loaded(Ok(collection))
     }
 
     /// Shows an opened collection and downloads its images.

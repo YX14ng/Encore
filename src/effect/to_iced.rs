@@ -2,7 +2,7 @@
 
 use iced::advanced::widget::operation::{Focusable, Operation, Outcome};
 use iced::advanced::widget::{Id, operate};
-use iced::widget::operation::{RelativeOffset, snap_to};
+use iced::widget::operation::{AbsoluteOffset, RelativeOffset, scroll_to, snap_to};
 use iced::{Rectangle, Task, window};
 
 use super::{Effect, Focus, ScrollId, WindowOp};
@@ -16,13 +16,14 @@ pub fn into_task(effect: Effect) -> Task<Message> {
         Effect::Future(future) => Task::future(future).and_then(Task::done),
         Effect::Window(op) => window_task(op),
         Effect::CopyText(text) => iced::clipboard::write(text),
-        Effect::ScrollToTop(list) => {
-            let id = match list {
-                ScrollId::Collection => crate::collection::SCROLL_ID,
-                ScrollId::Shelf => crate::library::SHELF_SCROLL_ID,
-            };
-            snap_to(id, RelativeOffset::START)
-        }
+        Effect::ScrollToTop(list) => snap_to(scroll_id(list), RelativeOffset::START),
+        Effect::ScrollTo(list, offset) => scroll_to(
+            scroll_id(list),
+            AbsoluteOffset {
+                x: None,
+                y: Some(offset),
+            },
+        ),
         Effect::Focus(Focus::Search) => iced::widget::operation::focus(crate::sidebar::SEARCH_ID),
         Effect::Focus(Focus::PlaylistName) => {
             iced::widget::operation::focus(crate::playlists::NAME_ID)
@@ -36,6 +37,14 @@ pub fn into_task(effect: Effect) -> Task<Message> {
                 Task::done(*message.clone())
             }
         }),
+    }
+}
+
+/// The widget id of a list the app scrolls.
+fn scroll_id(list: ScrollId) -> &'static str {
+    match list {
+        ScrollId::Collection => crate::collection::SCROLL_ID,
+        ScrollId::Shelf => crate::library::SHELF_SCROLL_ID,
     }
 }
 

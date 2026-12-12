@@ -16,8 +16,8 @@ pub(crate) type Place = (Screen, Option<Shown>);
 /// The collection a collection screen showed.
 #[derive(Debug, Clone)]
 pub(crate) enum Shown {
-    /// It had loaded: it shows again as it was.
-    Loaded(youtube::Collection),
+    /// It had loaded: it shows again as it was, scrolled this many pixels down.
+    Loaded(youtube::Collection, f32),
     /// It was left before it loaded (or it failed to): it opens again from its card.
     Opening(youtube::Tile),
 }
@@ -80,7 +80,10 @@ impl App {
         }
         let (shown, status, _) = self.online.collection();
         let collection = match (shown, status) {
-            (Some(collection), search::Status::Done) => Some(Shown::Loaded(collection.clone())),
+            (Some(collection), search::Status::Done) => Some(Shown::Loaded(
+                collection.clone(),
+                self.collection_scroll.offset,
+            )),
             _ => self.online.opened_from().cloned().map(Shown::Opening),
         };
         (self.screen, collection)
@@ -90,7 +93,13 @@ impl App {
         self.screen = screen;
         self.follow_in_sidebar();
         match collection {
-            Some(Shown::Loaded(collection)) => self.online.show_collection(collection),
+            Some(Shown::Loaded(collection, offset)) => {
+                let shown = self.online.show_collection_in_place(collection);
+                self.collection_scroll.offset = offset;
+                let covers = self.fetch_covers_in_sight();
+                let scrolled = Effect::ScrollTo(crate::effect::ScrollId::Collection, offset);
+                Effect::batch([shown, scrolled, covers])
+            }
             Some(Shown::Opening(tile)) => {
                 let check = self.check_download(&tile);
                 Effect::batch([self.online.open(tile), check])
@@ -145,6 +154,42 @@ pub(crate) struct Nav {
 mod tests {
     use crate::settings_view::Tab;
     use crate::{App, Screen};
+
+    /// Where `effect` scrolls the collection's list to, if anywhere.
+    fn scrolled_to(effect: &crate::effect::Effect) -> Option<f32> {
+        use crate::effect::{Effect, ScrollId};
+        match effect {
+            Effect::ScrollTo(ScrollId::Collection, offset) => Some(*offset),
+            Effect::Batch(effects) => effects.iter().find_map(scrolled_to),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn back_returns_to_where_a_collection_was_scrolled() {
+        use crate::youtube::{Collection, TileKind};
+
+        let mut app = App::new();
+        let album = Collection {
+            id: "album".to_string(),
+            kind: TileKind::Album,
+            title: "Album".to_string(),
+            subtitle: String::new(),
+            image_url: None,
+            tracks: Vec::new(),
+            artist: None,
+        };
+        let _ = app.online.show_collection(album);
+        app.go_to(Screen::Collection);
+        app.collection_scroll.offset = 1200.0;
+
+        app.go_to(Screen::Search);
+        app.collection_scroll.offset = 0.0;
+        let back = app.go_back();
+        assert_eq!(app.screen, Screen::Collection);
+        assert_eq!(scrolled_to(&back), Some(1200.0));
+        assert_eq!(app.collection_scroll.offset, 1200.0);
+    }
 
     #[test]
     fn forward_goes_back_to_where_back_left() {

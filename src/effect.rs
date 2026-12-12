@@ -26,6 +26,8 @@ pub enum Effect {
     CopyText(String),
     /// Scrolls a list back to its top.
     ScrollToTop(ScrollId),
+    /// Scrolls a list to this many pixels from its top.
+    ScrollTo(ScrollId, f32),
     /// Sends the message unless a text field has the focus.
     UnlessTyping(Box<Message>),
     /// Moves the keyboard focus.
@@ -136,6 +138,9 @@ impl std::fmt::Debug for Effect {
             Self::Window(op) => f.debug_tuple("Window").field(op).finish(),
             Self::CopyText(text) => f.debug_tuple("CopyText").field(text).finish(),
             Self::ScrollToTop(id) => f.debug_tuple("ScrollToTop").field(id).finish(),
+            Self::ScrollTo(id, offset) => {
+                f.debug_tuple("ScrollTo").field(id).field(offset).finish()
+            }
             Self::UnlessTyping(message) => f.debug_tuple("UnlessTyping").field(message).finish(),
             Self::Focus(focus) => f.debug_tuple("Focus").field(focus).finish(),
         }

@@ -117,7 +117,8 @@ impl App {
                         .0
                         .is_some_and(|shown| shown.id == collection);
                 match self.offline.get(&collection).cloned() {
-                    Some(updated) if on_screen => self.online.show_collection(updated),
+                    // It stays where it was scrolled to.
+                    Some(updated) if on_screen => self.online.show_collection_in_place(updated),
                     _ => Effect::none(),
                 }
             }
