@@ -12,7 +12,7 @@ use crate::playlists::edit;
 use crate::profile::{self, Profile};
 use crate::search::{self, Shared};
 use crate::virtual_list::Scroll;
-use crate::youtube::{self, Collection, SearchTrack, Tile, TileKind};
+use crate::youtube::{self, SearchTrack, Tile, TileKind};
 use crate::{Message, browse, theme};
 
 /// Everything the library screens show. Saved to disk so the next start shows it at once.
@@ -427,7 +427,7 @@ pub async fn sign_out(rp: RustyPipe) {
 pub fn shelf_view<'a>(
     shelf: Shelf,
     account: &'a Account,
-    downloads: &'a [Collection],
+    downloads: &'a crate::offline::Offline,
     shared: Shared<'a>,
     scroll: Scroll,
     songs: &'a crate::song_order::SongOrder,

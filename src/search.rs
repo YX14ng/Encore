@@ -7,7 +7,7 @@ use iced::widget::{Column, Row, button, column, container, image, row, scrollabl
 use iced::{Center, Element, Fill, border};
 use rust_i18n::t;
 
-use crate::youtube::{Collection, SearchPage, SearchTrack, Tile, TileKind, TopResult};
+use crate::youtube::{SearchPage, SearchTrack, Tile, TileKind, TopResult};
 use crate::{Message, clock, playlists, theme};
 
 /// How many songs or videos the "All" view shows before "Show all".
@@ -485,7 +485,11 @@ fn card_parts<'a>(
 }
 
 /// Downloaded collections as cards that open without a connection.
-pub fn offline_grid<'a>(collections: &'a [Collection], shared: Shared<'a>) -> Element<'a, Message> {
+pub fn offline_grid<'a>(
+    offline: &'a crate::offline::Offline,
+    shared: Shared<'a>,
+) -> Element<'a, Message> {
+    let collections = offline.collections();
     if collections.is_empty() {
         return theme::note(t!("search.nothing_downloaded")).into();
     }
@@ -494,12 +498,32 @@ pub fn offline_grid<'a>(collections: &'a [Collection], shared: Shared<'a>) -> El
             &collection.id,
             collection.image_url.as_deref(),
             &collection.title,
-            t!("search.song_count", count = collection.tracks.len()).into_owned(),
+            download_subtitle(offline.state(&collection.id), collection.tracks.len()),
             collection.kind == TileKind::Artist,
             Message::Downloads(crate::offline::Event::Open(collection.id.clone())),
             shared,
         )
     }))
+}
+
+/// Under a downloaded collection's card: how its download goes while it goes, else how many
+/// songs it has.
+fn download_subtitle(state: crate::offline::State, songs: usize) -> String {
+    use crate::offline::State;
+    match state {
+        State::Preparing => t!("collection.preparing"),
+        State::Waiting => t!("collection.waiting"),
+        State::Downloading { done, total } => {
+            t!("collection.downloading", done = done, total = total)
+        }
+        State::NotDownloaded
+        | State::Downloaded
+        | State::Incomplete { .. }
+        | State::Outdated(_) => {
+            t!("search.song_count", count = songs)
+        }
+    }
+    .into_owned()
 }
 
 /// An image from the network, or a placeholder until it arrives. Round for artists.
@@ -557,6 +581,19 @@ pub fn subtitle(track: &SearchTrack) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_downloading_card_says_how_far_it_got() {
+        use crate::offline::State;
+        assert_eq!(
+            download_subtitle(State::Downloading { done: 3, total: 12 }, 12),
+            t!("collection.downloading", done = 3, total = 12)
+        );
+        assert_eq!(
+            download_subtitle(State::Downloaded, 12),
+            t!("search.song_count", count = 12)
+        );
+    }
 
     fn track(album: &str) -> SearchTrack {
         SearchTrack {

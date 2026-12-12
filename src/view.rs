@@ -206,7 +206,7 @@ impl App {
             Screen::Library(shelf) => library::shelf_view(
                 shelf,
                 &self.account,
-                self.offline.collections(),
+                &self.offline,
                 self.online.shared_view(),
                 self.shelf_scroll,
                 &self.song_order,
