@@ -11,7 +11,7 @@ pub fn view<'a>(
     error: impl text::IntoFragment<'a>,
     retry: Option<Message>,
 ) -> Element<'a, Message> {
-    column![text(error).size(14).color(theme::accent())]
+    column![theme::error(error)]
         .push(retry.map(|retry| crate::buttons::outlined(t!("failed.try_again"), retry)))
         .spacing(12)
         .into()

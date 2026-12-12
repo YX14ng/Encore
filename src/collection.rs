@@ -114,11 +114,7 @@ fn loaded<'a>(
             .wrap()
             .vertical_spacing(8),
     ]
-    .push(
-        offline
-            .error()
-            .map(|error| text(error).size(12).color(theme::accent())),
-    )
+    .push(offline.error().map(theme::error))
     .spacing(4);
 
     let cover = search::cover_picture(

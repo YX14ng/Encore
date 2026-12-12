@@ -194,7 +194,7 @@ fn section<'a>(
     title: impl text::IntoFragment<'a>,
     body: Element<'a, Message>,
 ) -> Element<'a, Message> {
-    column![text(title).size(18).font(theme::BOLD), body]
+    column![theme::heading(title, theme::SECTION_SIZE), body]
         .spacing(12)
         .padding([12, 32])
         .into()

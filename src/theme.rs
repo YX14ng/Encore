@@ -233,9 +233,24 @@ pub fn side_scrollbar() -> scrollable::Direction {
     )
 }
 
+/// The size of a section's heading inside a screen (a shelf of the home screen, a row of
+/// search results or of an artist's page), of a side panel's, and of a dialog's.
+pub const SECTION_SIZE: f32 = 20.0;
+
 /// A bold heading of `size`.
 pub fn heading<'a>(label: impl text::IntoFragment<'a>, size: f32) -> iced::widget::Text<'a> {
     text(label).size(size).font(BOLD)
+}
+
+/// The color of what went wrong: a soft red of its own, so an error never looks like the
+/// accent the user picked (which may be red too, or green).
+pub fn danger() -> Color {
+    Color::from_rgb8(0xF2, 0x8B, 0x82)
+}
+
+/// What went wrong, the same size and color everywhere.
+pub fn error<'a>(message: impl text::IntoFragment<'a>) -> iced::widget::Text<'a> {
+    text(message).size(13).color(danger())
 }
 
 /// A quiet line of explanation, in the secondary color.

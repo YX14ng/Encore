@@ -217,18 +217,21 @@ pub(crate) fn section<'a>(
     see_all: Option<Tile>,
     body: Element<'a, Message>,
 ) -> Element<'a, Message> {
-    let header = row![text(title).size(20).font(theme::BOLD), space::horizontal()]
-        .push(see_all.map(|tile| {
-            button(
-                text(t!("artist.see_all"))
-                    .size(13)
-                    .color(theme::text_secondary()),
-            )
-            .on_press(Message::OpenTile(tile))
-            .padding([4, 10])
-            .style(|_, status| theme::flat_button(status, false))
-        }))
-        .align_y(Center);
+    let header = row![
+        theme::heading(title, theme::SECTION_SIZE),
+        space::horizontal()
+    ]
+    .push(see_all.map(|tile| {
+        button(
+            text(t!("artist.see_all"))
+                .size(13)
+                .color(theme::text_secondary()),
+        )
+        .on_press(Message::OpenTile(tile))
+        .padding([4, 10])
+        .style(|_, status| theme::flat_button(status, false))
+    }))
+    .align_y(Center);
     Column::new()
         .push(header)
         .push(body)

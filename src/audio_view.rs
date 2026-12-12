@@ -25,7 +25,7 @@ pub fn view<'a>(
     folder: &'a FolderStatus,
 ) -> Element<'a, Message> {
     column![]
-        .push(error.map(|error| text(error).color(theme::accent())))
+        .push(error.map(theme::error))
         .push(output(settings, devices))
         .push(volume_step(settings))
         .push(quality(settings))
@@ -216,12 +216,7 @@ fn download_folder<'a>(settings: &AudioSettings, folder: &'a FolderStatus) -> El
     ]
     .push((!folder.moving).then_some(buttons))
     .push(status)
-    .push(
-        folder
-            .error
-            .as_deref()
-            .map(|error| text(error).size(13).color(theme::accent())),
-    )
+    .push(folder.error.as_deref().map(theme::error))
     .spacing(10)
     .into()
 }

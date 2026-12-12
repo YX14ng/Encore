@@ -568,8 +568,7 @@ pub fn account_view<'a>(
         }
         Account::SignedOut | Account::Failed(_) => {
             if let Account::Failed(error) = account {
-                content = content
-                    .push(text(t!("library.sign_in_failed", error = error)).color(theme::accent()));
+                content = content.push(theme::error(t!("library.sign_in_failed", error = error)));
             }
             content = content
                 .push(theme::note(t!("library.sign_in_window_note")))
@@ -648,7 +647,7 @@ fn mixes<'a>(data: &'a LibraryData, shared: Shared<'a>) -> Element<'a, Message> 
         ("library.from_history", &data.mixes),
     ] {
         if !tiles.is_empty() {
-            let title = text(t!(key)).size(18).font(theme::BOLD);
+            let title = theme::heading(t!(key), theme::SECTION_SIZE);
             sections = sections.push(column![title, search::card_grid(tiles, shared)].spacing(12));
         }
     }

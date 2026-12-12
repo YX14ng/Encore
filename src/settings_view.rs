@@ -109,7 +109,7 @@ pub fn appearance<'a>(
     ]
     .spacing(10);
     for error in errors {
-        custom = custom.push(text(error).size(13).color(theme::accent()));
+        custom = custom.push(theme::error(error));
     }
 
     column![

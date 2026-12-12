@@ -11,7 +11,7 @@ use crate::{Message, theme};
 impl LastFm {
     /// The Last.fm part of the account screen.
     pub fn view(&self) -> Element<'_, Message> {
-        let title = text("Last.fm").size(20).font(theme::BOLD);
+        let title = theme::heading("Last.fm", theme::SECTION_SIZE);
         let mut content = column![title].spacing(14).padding([8, 32]).max_width(720);
 
         content = match &self.status {
@@ -33,7 +33,7 @@ impl LastFm {
                     Message::LastFm(Event::Disconnect),
                 )),
             Status::Failed(error) => content
-                .push(text(t!("scrobbler.connect_failed", error = error)).color(theme::accent()))
+                .push(theme::error(t!("scrobbler.connect_failed", error = error)))
                 .push(crate::buttons::accent(
                     t!("scrobbler.connect"),
                     Message::LastFm(Event::Connect),
@@ -97,7 +97,7 @@ impl LastFm {
         ]
         .spacing(14);
         if let Some(error) = &self.form.error {
-            form = form.push(text(error).size(13).color(theme::accent()));
+            form = form.push(theme::error(error));
         }
         form.push(row![crate::buttons::accent(
             t!("scrobbler.save_keys"),

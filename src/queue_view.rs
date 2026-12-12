@@ -37,9 +37,12 @@ pub fn list<'a>(queue: &'a Queue, autoplay: bool, shared: Shared<'a>) -> Element
         .padding([4, 10])
         .style(|_, status| theme::flat_button(status, false))
     });
-    let header = row![theme::heading(t!("queue.title"), 20.0), space::horizontal()]
-        .push(clear)
-        .align_y(Center);
+    let header = row![
+        theme::heading(t!("queue.title"), theme::SECTION_SIZE),
+        space::horizontal()
+    ]
+    .push(clear)
+    .align_y(Center);
 
     let mut content = column![header].spacing(10);
     match queue.playing() {

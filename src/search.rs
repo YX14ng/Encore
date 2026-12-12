@@ -173,18 +173,21 @@ fn section<'a>(
     show_all: Option<Filter>,
     body: Element<'a, Message>,
 ) -> Element<'a, Message> {
-    let header = row![text(title).size(20).font(theme::BOLD), space::horizontal()]
-        .push(show_all.map(|filter| {
-            button(
-                text(t!("search.show_all"))
-                    .size(13)
-                    .color(theme::text_secondary()),
-            )
-            .on_press(Message::SetFilter(filter))
-            .padding([4, 10])
-            .style(|_, status| theme::flat_button(status, false))
-        }))
-        .align_y(Center);
+    let header = row![
+        theme::heading(title, theme::SECTION_SIZE),
+        space::horizontal()
+    ]
+    .push(show_all.map(|filter| {
+        button(
+            text(t!("search.show_all"))
+                .size(13)
+                .color(theme::text_secondary()),
+        )
+        .on_press(Message::SetFilter(filter))
+        .padding([4, 10])
+        .style(|_, status| theme::flat_button(status, false))
+    }))
+    .align_y(Center);
 
     column![header, body].spacing(10).into()
 }

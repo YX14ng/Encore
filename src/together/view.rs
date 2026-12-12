@@ -118,7 +118,7 @@ pub fn view(together: &Together) -> Element<'_, Message> {
     ]
     .spacing(18);
     if let Some(error) = &together.error {
-        content = content.push(text(error).size(13).color(theme::accent()));
+        content = content.push(theme::error(error));
     }
     scrollable(content.padding([28, 32]).max_width(720))
         .height(Fill)
