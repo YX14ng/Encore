@@ -23,6 +23,9 @@ pub use view::{dialog, toast};
 /// How long the note at the bottom stays.
 const TOAST_TIME: Duration = Duration::from_secs(3);
 
+/// The new playlist dialog's name field, which has the focus when the dialog opens.
+pub const NAME_ID: &str = "playlist-name";
+
 /// A dialog over the window.
 #[derive(Debug, Clone)]
 pub enum Dialog {
@@ -140,7 +143,10 @@ pub enum Event {
 impl App {
     pub(crate) fn playlist_event(&mut self, event: Event) -> Effect {
         match event {
-            Event::OpenNew => self.dialog = Some(Dialog::new_playlist(None)),
+            Event::OpenNew => {
+                self.dialog = Some(Dialog::new_playlist(None));
+                return Effect::Focus(crate::effect::Focus::PlaylistName);
+            }
             Event::OpenAddTo(song) => {
                 self.dialog = Some(Dialog::AddTo {
                     song,
@@ -174,6 +180,7 @@ impl App {
             Event::NewWithSong => {
                 if let Some(Dialog::AddTo { song, .. }) = self.dialog.take() {
                     self.dialog = Some(Dialog::new_playlist(Some(song)));
+                    return Effect::Focus(crate::effect::Focus::PlaylistName);
                 }
             }
             Event::Create => return self.create_playlist(),

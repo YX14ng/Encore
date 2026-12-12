@@ -95,6 +95,7 @@ fn new_playlist<'a>(
         .push(song.map(|title| theme::note(t!("playlists.with_song", title = title)).size(13)))
         .push(
             text_input(&t!("playlists.name"), name)
+                .id(super::NAME_ID)
                 .on_input(|text| Message::Playlist(Event::NameChanged(text)))
                 .on_submit(Message::Playlist(Event::Create))
                 .padding([8, 12])
@@ -102,10 +103,7 @@ fn new_playlist<'a>(
         )
         .push(privacy_chips)
         .push(actions(vec![
-            crate::buttons::outlined(
-                t!("playlists.cancel"),
-                Some(Message::Playlist(Event::Close)),
-            ),
+            cancel(busy),
             crate::buttons::accent(create, (!busy).then_some(Message::Playlist(Event::Create))),
         ]))
 }
@@ -172,10 +170,7 @@ fn add_to<'a>(
         list
     ]
     .push(busy.then(|| theme::note(t!("playlists.adding")).size(13)))
-    .push(actions(vec![crate::buttons::outlined(
-        t!("playlists.cancel"),
-        Some(Message::Playlist(Event::Close)),
-    )]))
+    .push(actions(vec![cancel(busy)]))
 }
 
 fn cover<'a>(title: &'a str, path: &'a str, custom: bool, busy: bool) -> Column<'a, Message> {
@@ -187,10 +182,7 @@ fn cover<'a>(title: &'a str, path: &'a str, custom: bool, busy: bool) -> Column<
             idle(Event::ResetCover),
         ));
     }
-    buttons.push(crate::buttons::outlined(
-        t!("playlists.cancel"),
-        Some(Message::Playlist(Event::Close)),
-    ));
+    buttons.push(cancel(busy));
     buttons.push(crate::buttons::accent(
         if busy {
             t!("playlists.saving")
@@ -210,6 +202,15 @@ fn cover<'a>(title: &'a str, path: &'a str, custom: bool, busy: bool) -> Column<
             .size(13),
         actions(buttons),
     ]
+}
+
+/// Cancel: closes the dialog, but not while a change it sent is on its way (closed and
+/// opened again, the dialog would send it a second time).
+fn cancel<'a>(busy: bool) -> Element<'a, Message> {
+    crate::buttons::outlined(
+        t!("playlists.cancel"),
+        (!busy).then_some(Message::Playlist(Event::Close)),
+    )
 }
 
 fn actions(buttons: Vec<Element<'_, Message>>) -> Element<'_, Message> {

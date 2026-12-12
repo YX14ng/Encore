@@ -12,7 +12,7 @@ use crate::effect::{Effect, Focus};
 use iced::keyboard::{self, Key, Modifiers, key::Named};
 use iced::mouse;
 
-use crate::{App, Message, playlists, volume};
+use crate::{App, Message, volume};
 
 /// How far ← and → jump.
 const SEEK_SECONDS: f32 = 5.0;
@@ -156,9 +156,6 @@ impl App {
         if self.window.mini.is_some() {
             return Effect::none();
         }
-        if self.song_menu.is_none() && self.dialog.is_some() {
-            return self.handle(Message::Playlist(playlists::Event::Close));
-        }
         match self.wants().escape {
             Some(close) => self.handle(close),
             None => self.go_back(),
@@ -167,8 +164,7 @@ impl App {
 
     /// Shows the screen Back left, while the screens are in sight.
     fn forward_like_a_browser(&mut self) -> Effect {
-        let covered =
-            self.window.mini.is_some() || self.dialog.is_some() || self.wants().escape.is_some();
+        let covered = self.window.mini.is_some() || self.wants().escape.is_some();
         if covered {
             return Effect::none();
         }
@@ -374,7 +370,7 @@ mod tests {
         assert_eq!(app.screen, Screen::Explore);
 
         // A dialog closes first, and the screen under it stays.
-        let _ = app.playlist_event(playlists::Event::OpenNew);
+        let _ = app.playlist_event(crate::playlists::Event::OpenNew);
         assert!(app.dialog.is_some());
         let _ = app.shortcut(Shortcut::GoForward);
         let _ = app.shortcut(Shortcut::GoBack);

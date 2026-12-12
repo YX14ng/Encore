@@ -58,10 +58,12 @@ impl App {
             || sliding
             || (self.immersive && self.visualizer.is_showing()))
         .then_some(rate);
-        // Escape closes a song's menu, else leaves the immersive view, else closes the now
-        // playing page.
+        // Escape closes a song's menu, else a playlist dialog, else leaves the immersive view,
+        // else closes the now playing page.
         let escape = if self.song_menu.is_some() {
             Some(Message::SongMenu(crate::song_menu::Event::Close))
+        } else if self.dialog.is_some() {
+            Some(Message::Playlist(crate::playlists::Event::Close))
         } else if self.immersive {
             Some(Message::ExitImmersive)
         } else if self.page.is_some() {
@@ -123,6 +125,20 @@ mod tests {
         let wants = app.wants();
         assert!(wants.tick);
         assert!(wants.frames.is_some());
+    }
+
+    #[test]
+    fn escape_closes_a_playlist_dialog_before_leaving_the_full_screen_view() {
+        let mut app = App::new();
+        app.immersive = true;
+        let focus = app.playlist_event(crate::playlists::Event::OpenNew);
+        assert!(matches!(
+            focus,
+            crate::effect::Effect::Focus(crate::effect::Focus::PlaylistName)
+        ));
+        let _ = app.update(Message::Escape);
+        assert!(app.dialog.is_none());
+        assert!(app.immersive, "one press, one thing closed");
     }
 
     #[test]

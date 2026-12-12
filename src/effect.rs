@@ -37,6 +37,8 @@ pub enum Effect {
 pub enum Focus {
     /// The sidebar's search box.
     Search,
+    /// The name field of the new playlist dialog.
+    PlaylistName,
     /// The next text field, as Tab does in other apps.
     Next,
     /// The text field before.
