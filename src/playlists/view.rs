@@ -118,10 +118,11 @@ fn add_to<'a>(
 ) -> Column<'a, Message> {
     let new = button(
         row![
-            container(theme::icon(
+            container(theme::button_icon(
                 include_bytes!("../../assets/icons/plus.svg"),
                 theme::text_primary(),
                 18.0,
+                !busy,
             ))
             .center(40)
             .style(|_| container::background(theme::tint(0.08)).border(border::rounded(5))),

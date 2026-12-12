@@ -92,7 +92,33 @@ pub fn panel(background: Color) -> container::Style {
     container::background(background).color(text_primary())
 }
 
-/// A flat button that only shows a background when hovered or selected.
+/// How much a button that cannot be pressed fades.
+pub const DISABLED_ALPHA: f32 = 0.45;
+
+/// `color`, faded like a button that cannot be pressed.
+pub fn faded(color: Color) -> Color {
+    color.scale_alpha(DISABLED_ALPHA)
+}
+
+/// An icon for a button, faded when the button cannot be pressed (`enabled` is false): an
+/// icon keeps its own color whatever the button's text color is, and the alpha of that color
+/// is not drawn, so the icon itself is made see-through.
+pub fn button_icon<'a>(
+    bytes: &'static [u8],
+    color: Color,
+    size: f32,
+    enabled: bool,
+) -> svg::Svg<'a> {
+    let icon = icon(bytes, color, size);
+    if enabled {
+        icon
+    } else {
+        icon.opacity(DISABLED_ALPHA)
+    }
+}
+
+/// A flat button that only shows a background when hovered or selected, and fades when it
+/// cannot be pressed.
 pub fn flat_button(status: button::Status, selected: bool) -> button::Style {
     let background = if selected {
         Some(Background::Color(tint(0.10)))
@@ -102,9 +128,14 @@ pub fn flat_button(status: button::Status, selected: bool) -> button::Style {
         None
     };
 
+    let text_color = if status == button::Status::Disabled {
+        faded(text_primary())
+    } else {
+        text_primary()
+    };
     button::Style {
         background,
-        text_color: text_primary(),
+        text_color,
         border: border::rounded(7),
         ..button::Style::default()
     }

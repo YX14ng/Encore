@@ -340,7 +340,8 @@ pub(crate) fn icon_button(
     size: f32,
     on_press: Option<Message>,
 ) -> Element<'static, Message> {
-    let button = button(theme::icon(bytes, color, size))
+    let enabled = on_press.is_some();
+    let button = button(theme::button_icon(bytes, color, size, enabled))
         .on_press_maybe(on_press)
         .padding(8)
         .style(|_, status| button::Style {

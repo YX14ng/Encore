@@ -82,7 +82,8 @@ fn tool(
         theme::text_secondary()
     };
 
-    let button = button(theme::icon(bytes, color, 18.0))
+    let enabled = on_press.is_some();
+    let button = button(theme::button_icon(bytes, color, 18.0, enabled))
         .on_press_maybe(on_press)
         .padding([6, 8])
         .style(move |_, status| theme::flat_button(status, active));

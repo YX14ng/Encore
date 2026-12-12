@@ -11,8 +11,6 @@ use crate::theme;
 const PADDING: [u16; 2] = [8, 20];
 /// The padding of chips, and of the buttons of a compact bar.
 pub const COMPACT_PADDING: [u16; 2] = [6, 14];
-/// How much a disabled button fades.
-const DISABLED_ALPHA: f32 = 0.45;
 
 /// The button for the main action of a screen or dialog.
 pub fn accent<'a, Message: Clone + 'a>(
@@ -55,7 +53,7 @@ pub fn chip<'a, Message: Clone + 'a>(
 pub fn accent_style(status: button::Status) -> button::Style {
     let background = match status {
         button::Status::Hovered => theme::accent().scale_alpha(0.85),
-        button::Status::Disabled => theme::accent().scale_alpha(DISABLED_ALPHA),
+        button::Status::Disabled => theme::accent().scale_alpha(crate::theme::DISABLED_ALPHA),
         _ => theme::accent(),
     };
     button::Style {
@@ -88,7 +86,7 @@ fn chip_style(status: button::Status, selected: bool) -> button::Style {
 
 fn faded(color: Color, status: button::Status) -> Color {
     if status == button::Status::Disabled {
-        color.scale_alpha(DISABLED_ALPHA)
+        color.scale_alpha(crate::theme::DISABLED_ALPHA)
     } else {
         color
     }
