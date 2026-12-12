@@ -14,6 +14,7 @@ use crate::Message;
 use crate::download;
 use crate::youtube::Collection;
 
+mod asking;
 mod changes;
 mod event;
 mod folder;
@@ -98,6 +99,8 @@ pub struct Offline {
     /// Every cover the downloaded collections use, so each image that arrives is looked up at
     /// once instead of through every song.
     image_index: HashSet<String>,
+    /// The finished download whose button asks whether to remove it.
+    asking: Option<String>,
 }
 
 impl Offline {
@@ -126,6 +129,7 @@ impl Offline {
             outdated: HashMap::new(),
             missing,
             image_index: HashSet::new(),
+            asking: None,
         };
         offline.index_images();
         offline
@@ -540,11 +544,11 @@ pub fn songs_to_delete(removed: &Collection, remaining: &[Collection]) -> Vec<St
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::youtube::{SearchTrack, TileKind};
 
-    fn collection(id: &str, songs: &[&str]) -> Collection {
+    pub(super) fn collection(id: &str, songs: &[&str]) -> Collection {
         Collection {
             id: id.to_string(),
             kind: TileKind::Playlist,
@@ -604,6 +608,7 @@ mod tests {
             outdated: HashMap::new(),
             missing: HashMap::new(),
             image_index: HashSet::new(),
+            asking: None,
         };
         offline.index_images();
         offline

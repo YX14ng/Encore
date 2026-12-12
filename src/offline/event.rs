@@ -21,8 +21,12 @@ pub enum Event {
     UseDefaultFolder,
     /// The downloads were moved to the folder (`None`: the default one), or could not be.
     FolderMoved(Option<PathBuf>, Result<(), String>),
-    /// Remove button on a downloaded collection.
+    /// The button of a downloaded collection: asks whether to remove it.
+    AskToRemove(String),
+    /// Removes a downloaded collection, or stops and removes one downloading.
     Remove(String),
+    /// Keeps the downloaded collection that asked whether to remove it.
+    Keep,
     /// The song list of a downloaded playlist as YouTube Music has it now.
     Checked(String, Result<Collection, String>),
     /// Update button on a downloaded playlist that changed.

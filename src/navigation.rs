@@ -37,8 +37,9 @@ impl App {
         }
         self.screen = screen;
         self.follow_in_sidebar();
-        // Going somewhere else is leaving the search box.
+        // Going somewhere else is leaving the search box, and a question on the screen left.
         self.online.dismiss_suggestions();
+        self.offline.keep();
     }
 
     /// Back: the screen shown before, or Home; the screen left is kept for Forward.

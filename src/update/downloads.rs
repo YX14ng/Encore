@@ -34,7 +34,12 @@ impl App {
                 let task = self.offline.track_done(&collection, &song, result);
                 return self.save_offline_covers(task);
             }
-            Event::Remove(id) => return self.offline.remove(&id),
+            Event::AskToRemove(id) => self.offline.ask_to_remove(id),
+            Event::Keep => self.offline.keep(),
+            Event::Remove(id) => {
+                self.offline.keep();
+                return self.offline.remove(&id);
+            }
             Event::Checked(id, Ok(fresh)) => self.offline.checked(&id, fresh.tracks),
             // Nothing is known; the button stays as it was.
             Event::Checked(_, Err(_)) => {}

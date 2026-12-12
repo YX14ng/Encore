@@ -4,7 +4,7 @@ use iced::widget::{Row, button, column, row, scrollable, space, text};
 use iced::{Center, Element, Fill};
 use rust_i18n::t;
 
-use crate::offline::{Offline, State};
+use crate::offline::{Event, Offline, State};
 use crate::search::{self, Shared, Status};
 use crate::song_order::{self, SongOrder};
 use crate::virtual_list::Scroll;
@@ -256,22 +256,37 @@ pub(crate) fn download_button<'a>(
             removed = changes.removed
         ),
     };
+    let id = || collection.id.clone();
+    if state == State::Downloaded && offline.is_asking(&collection.id) {
+        return row![
+            crate::buttons::accent(
+                t!("collection.remove_download"),
+                Message::Downloads(Event::Remove(id()))
+            ),
+            crate::buttons::outlined(t!("collection.keep"), Message::Downloads(Event::Keep)),
+        ]
+        .spacing(10)
+        .into();
+    }
     let message = match state {
         State::NotDownloaded => !collection.tracks.is_empty(),
         State::Preparing | State::Waiting | State::Downloading { .. } => false,
         State::Downloaded | State::Incomplete { .. } | State::Outdated(_) => true,
     }
     .then_some(move || match state {
-        State::Downloaded => {
-            Message::Downloads(crate::offline::Event::Remove(collection.id.clone()))
-        }
-        State::Outdated(_) => {
-            Message::Downloads(crate::offline::Event::Update(collection.id.clone()))
-        }
-        _ => Message::Downloads(crate::offline::Event::Download(collection.clone())),
+        State::Downloaded => Message::Downloads(Event::AskToRemove(id())),
+        State::Outdated(_) => Message::Downloads(Event::Update(id())),
+        _ => Message::Downloads(Event::Download(collection.clone())),
+    });
+    // A download on its way can be stopped; what it downloaded goes with it.
+    let cancel = matches!(state, State::Waiting | State::Downloading { .. }).then(|| {
+        crate::buttons::outlined(
+            t!("collection.cancel_download"),
+            Message::Downloads(Event::Remove(id())),
+        )
     });
 
-    pressable(
+    let main = pressable(
         button(
             row![
                 theme::icon(
@@ -287,8 +302,8 @@ pub(crate) fn download_button<'a>(
         message,
     )
     .padding([8, 18])
-    .style(|_, status| crate::buttons::outlined_style(status))
-    .into()
+    .style(|_, status| crate::buttons::outlined_style(status));
+    row![main].push(cancel).spacing(10).into()
 }
 
 #[cfg(test)]
