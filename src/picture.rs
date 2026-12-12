@@ -23,7 +23,8 @@ struct Inner {
 pub enum Source {
     /// A PNG, JPEG or WebP file's bytes, decoded when drawn.
     Encoded(Vec<u8>),
-    /// A file on disk.
+    /// A file on disk, read the first time the picture is drawn. Its name needs no extension
+    /// (the cache's have none): the format is told from the bytes.
     File(PathBuf),
     /// Pixels already decoded, four bytes each (red, green, blue, alpha).
     Rgba {
@@ -74,7 +75,10 @@ impl Picture {
             .iced
             .get_or_init(|| match &self.0.source {
                 Source::Encoded(bytes) => Handle::from_bytes(bytes.clone()),
-                Source::File(path) => Handle::from_path(path),
+                // Not `Handle::from_path`: iced opens a path by its extension, and a file
+                // without one (every image in the cache) would draw nothing. A file gone since
+                // draws nothing too.
+                Source::File(path) => Handle::from_bytes(std::fs::read(path).unwrap_or_default()),
                 Source::Rgba {
                     width,
                     height,
@@ -106,6 +110,18 @@ impl std::fmt::Debug for Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_without_an_extension_is_drawn_from_its_bytes() {
+        let path = std::env::temp_dir().join(format!("encore-picture-{}", std::process::id()));
+        std::fs::write(&path, [1, 2, 3]).expect("write");
+        let handle = Picture::file(&path).handle();
+        let _ = std::fs::remove_file(&path);
+        match handle {
+            Handle::Bytes(_, bytes) => assert_eq!(&bytes[..], &[1, 2, 3]),
+            other => panic!("not drawn from the bytes: {other:?}"),
+        }
+    }
 
     #[test]
     fn clones_share_the_id() {
