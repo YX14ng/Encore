@@ -32,27 +32,27 @@
   <screenshots>
     <screenshot type="default">
       <caption>The home screen, with the lyrics beside it</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.6/docs/screenshots/home.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.7/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The now playing page with synced lyrics</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.6/docs/screenshots/now-playing.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.7/docs/screenshots/now-playing.png</image>
     </screenshot>
     <screenshot>
       <caption>The full screen view with the visualizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.6/docs/screenshots/full-screen.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.7/docs/screenshots/full-screen.png</image>
     </screenshot>
     <screenshot>
       <caption>An album</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.6/docs/screenshots/album.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.7/docs/screenshots/album.png</image>
     </screenshot>
     <screenshot>
       <caption>An artist's page</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.6/docs/screenshots/artist.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.7/docs/screenshots/artist.png</image>
     </screenshot>
     <screenshot>
       <caption>Sound settings: output, quality and equalizer</caption>
-      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.6/docs/screenshots/sound.png</image>
+      <image type="source" width="1600" height="1000">https://raw.githubusercontent.com/YX14ng/Encore/v1.0.7/docs/screenshots/sound.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1">
@@ -71,6 +71,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="1.0.7" date="2026-12-12">
+      <description>
+        <p>Covers and pictures show again: in 1.0.6 every image that came from the cache stayed blank.</p>
+      </description>
+    </release>
     <release version="1.0.6" date="2026-12-12">
       <description>
         <p>Encore does less work and holds less in memory. A minimized window stops following the lyrics thirty times a second, where the desktop says it is minimized. Long library shelves only build and download the cards in sight, so hundreds of albums scroll as lightly as a dozen. Images are drawn from their files in the cache instead of being kept in memory, and starting up no longer reads every saved cover of your downloads nor waits for the cache to be trimmed. The documentation lists the keyboard shortcuts, the lyric translations and everything Encore needs to run.</p>
