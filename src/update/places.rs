@@ -56,7 +56,9 @@ impl App {
         match (&self.screen, &self.account) {
             (Screen::Library(shelf), Account::SignedIn(data)) => {
                 let order = self.song_order.order();
-                let urls = data.shelf_image_urls(*shelf, self.shelf_scroll, order.as_deref());
+                let width = self.center_width();
+                let urls =
+                    data.shelf_image_urls(*shelf, self.shelf_scroll, width, order.as_deref());
                 self.online.fetch_images(urls)
             }
             _ => Effect::none(),

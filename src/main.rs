@@ -15,6 +15,7 @@ mod backdrop;
 mod browse;
 mod buttons;
 mod cache_limit;
+mod card_grid;
 mod clock;
 mod collection;
 mod color;

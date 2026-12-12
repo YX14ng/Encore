@@ -7,9 +7,9 @@ use crate::layout::Panel;
 use crate::library::Account;
 use crate::sidebar::SidebarAccount;
 use crate::{
-    App, Message, Screen, audio_view, backdrop, collection, explore, home, immersive, layout,
-    library, lyrics, mini_player, player, playlists, profile, queue_view, search, settings_view,
-    sidebar, theme, together, top_bar,
+    App, Message, Screen, audio_view, backdrop, collection, explore, home, immersive, library,
+    lyrics, mini_player, player, playlists, profile, queue_view, search, settings_view, sidebar,
+    theme, together, top_bar,
 };
 
 /// How tall the visualizer's bars get in the immersive view.
@@ -66,9 +66,7 @@ impl App {
         if self.immersive || self.page.is_some() {
             return self.window.width;
         }
-        let columns =
-            layout::visible_columns(self.window.width, self.show_sidebar, self.panel.is_some());
-        layout::center_width(self.window.width, columns)
+        self.center_width()
     }
 
     /// The whole window: sidebar, center column and lyrics, or the immersive view.
@@ -87,12 +85,8 @@ impl App {
             return self.with_toast(self.immersive_view(), ToastAt::Top);
         }
 
-        let columns =
-            layout::visible_columns(self.window.width, self.show_sidebar, self.panel.is_some());
-        let content = self.with_toast(
-            self.screen_view(layout::center_width(self.window.width, columns)),
-            ToastAt::Bottom,
-        );
+        let columns = self.columns();
+        let content = self.with_toast(self.screen_view(self.center_width()), ToastAt::Bottom);
 
         let center = container(column![
             top_bar::view(
@@ -209,6 +203,7 @@ impl App {
                 &self.offline,
                 self.online.shared_view(),
                 self.shelf_scroll,
+                width,
                 &self.song_order,
             ),
             Screen::Settings(tab) => settings_view::view(

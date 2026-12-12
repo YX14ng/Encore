@@ -43,6 +43,18 @@ pub fn center_width(window: f32, columns: Columns) -> f32 {
     (window - sidebar - panel).max(0.0)
 }
 
+impl crate::App {
+    /// The side columns on screen now.
+    pub(crate) fn columns(&self) -> Columns {
+        visible_columns(self.window.width, self.show_sidebar, self.panel.is_some())
+    }
+
+    /// How wide the center column is now.
+    pub(crate) fn center_width(&self) -> f32 {
+        center_width(self.window.width, self.columns())
+    }
+}
+
 /// A panel is shown only if the user wants it and the window is wide enough for it.
 pub fn visible_columns(width: f32, show_sidebar: bool, show_panel: bool) -> Columns {
     Columns {

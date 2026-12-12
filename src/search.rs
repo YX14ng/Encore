@@ -12,9 +12,8 @@ use crate::{Message, clock, playlists, theme};
 
 /// How many songs or videos the "All" view shows before "Show all".
 const PREVIEW_ROWS: usize = 4;
-/// Cards per row in a full album, artist or playlist list.
 /// The size of a card's image.
-const CARD_SIZE: f32 = 160.0;
+pub(crate) const CARD_SIZE: f32 = 160.0;
 
 /// Where a search (or opening a collection) is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -438,13 +437,13 @@ pub fn card_grid<'a>(tiles: &'a [Tile], shared: Shared<'a>) -> Element<'a, Messa
 /// leave less room.
 fn wrapping<'a>(cards: impl Iterator<Item = Element<'a, Message>>) -> Element<'a, Message> {
     Row::with_children(cards)
-        .spacing(16)
+        .spacing(crate::card_grid::SPACING)
         .wrap()
-        .vertical_spacing(20)
+        .vertical_spacing(crate::card_grid::ROW_SPACING)
         .into()
 }
 
-fn card<'a>(tile: &'a Tile, shared: Shared<'a>) -> Element<'a, Message> {
+pub(crate) fn card<'a>(tile: &'a Tile, shared: Shared<'a>) -> Element<'a, Message> {
     let round = tile.kind == TileKind::Artist;
     card_parts(
         &tile.id,
@@ -477,9 +476,11 @@ fn card_parts<'a>(
     .width(CARD_SIZE)
     .clip(true);
 
+    // Every card is as tall, so long grids can count their rows (see `card_grid`).
     button(content)
         .on_press(on_press)
-        .padding(6)
+        .padding(crate::card_grid::CARD_PADDING)
+        .height(crate::card_grid::CARD_HEIGHT)
         .style(|_, status| theme::flat_button(status, false))
         .into()
 }

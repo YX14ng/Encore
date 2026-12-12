@@ -92,13 +92,14 @@ impl LibraryData {
         }
     }
 
-    /// The images of library screen `shelf` when scrolled to `scroll`: the covers of the
-    /// songs in sight, or every card's image.
+    /// The images of library screen `shelf`, `width` wide, when scrolled to `scroll`: the
+    /// covers of the songs or the cards in sight.
     /// `order` is the songs' order on screen (a search or another order), if not as they are.
     pub fn shelf_image_urls(
         &self,
         shelf: Shelf,
         scroll: Scroll,
+        width: f32,
         order: Option<&[usize]>,
     ) -> Vec<String> {
         if let Some(tracks) = self.shelf_tracks(shelf) {
@@ -113,24 +114,36 @@ impl LibraryData {
                 .filter_map(|song| tracks.get(song)?.cover_url.clone())
                 .collect();
         }
-        let tiles: &[Tile] = match shelf {
-            Shelf::Albums => &self.albums,
-            Shelf::Artists if self.library_artists.is_empty() => &self.artists,
-            Shelf::Artists => &self.library_artists,
-            Shelf::Subscriptions => &self.artists,
-            Shelf::Podcasts => &self.podcasts,
-            Shelf::Mixes => &self.made_for_you,
-            _ => &[],
-        };
-        tiles
-            .iter()
-            .chain(if shelf == Shelf::Mixes {
-                &self.mixes[..]
-            } else {
-                &[]
-            })
-            .filter_map(|tile| tile.image_url.clone())
-            .collect()
+        if let Some(tiles) = self.shelf_tiles(shelf) {
+            let cards = crate::card_grid::in_sight(scroll, SHELF_GRID_TOP, width, tiles.len());
+            return tiles[cards]
+                .iter()
+                .filter_map(|tile| tile.image_url.clone())
+                .collect();
+        }
+        if shelf == Shelf::Mixes {
+            return self
+                .made_for_you
+                .iter()
+                .chain(&self.mixes)
+                .filter_map(|tile| tile.image_url.clone())
+                .collect();
+        }
+        Vec::new()
+    }
+
+    /// The cards of library screen `shelf`, if it is a grid of them. Radio & mixes has two
+    /// short grids of its own.
+    pub fn shelf_tiles(&self, shelf: Shelf) -> Option<&[Tile]> {
+        match shelf {
+            Shelf::Albums => Some(&self.albums),
+            // A library saved before Encore read its artists has only the subscriptions.
+            Shelf::Artists if self.library_artists.is_empty() => Some(&self.artists),
+            Shelf::Artists => Some(&self.library_artists),
+            Shelf::Subscriptions => Some(&self.artists),
+            Shelf::Podcasts => Some(&self.podcasts),
+            _ => None,
+        }
     }
 }
 
@@ -140,6 +153,9 @@ pub const SHELF_SCROLL_ID: &str = "shelf";
 /// Play and Shuffle buttons, the search and order bar and the spaces between them (see
 /// `virtual_list`).
 const SHELF_LIST_TOP: f32 = 28.0 + 40.0 + 18.0 + 36.0 + 18.0 + 38.0 + 18.0;
+/// Where a library screen's grid of cards starts: the padding, the heading and the space under
+/// it.
+const SHELF_GRID_TOP: f32 = 28.0 + 40.0 + 18.0;
 
 /// The songs of a library list in sight when scrolled to `scroll`.
 pub fn shelf_rows_in_sight(scroll: Scroll, count: usize) -> std::ops::Range<usize> {
@@ -430,6 +446,7 @@ pub fn shelf_view<'a>(
     downloads: &'a crate::offline::Offline,
     shared: Shared<'a>,
     scroll: Scroll,
+    width: f32,
     songs: &'a crate::song_order::SongOrder,
 ) -> Element<'a, Message> {
     let title = match shelf {
@@ -468,14 +485,12 @@ pub fn shelf_view<'a>(
                 .spacing(18)
                 .into()
             }
-            Shelf::Albums => search::card_grid(&data.albums, shared),
-            // A library saved before Encore read its artists has only the subscriptions.
-            Shelf::Artists if data.library_artists.is_empty() => {
-                search::card_grid(&data.artists, shared)
+            Shelf::Albums | Shelf::Artists | Shelf::Subscriptions | Shelf::Podcasts => {
+                let tiles = data.shelf_tiles(shelf).unwrap_or_default();
+                crate::card_grid::view(tiles.len(), scroll, SHELF_GRID_TOP, width, |card| {
+                    search::card(&tiles[card], shared)
+                })
             }
-            Shelf::Artists => search::card_grid(&data.library_artists, shared),
-            Shelf::Subscriptions => search::card_grid(&data.artists, shared),
-            Shelf::Podcasts => search::card_grid(&data.podcasts, shared),
             Shelf::Mixes => mixes(data, shared),
             Shelf::Downloads => search::offline_grid(downloads, shared),
         },
@@ -660,6 +675,27 @@ fn mixes<'a>(data: &'a LibraryData, shared: Shared<'a>) -> Element<'a, Message> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_grid_only_asks_for_the_images_in_sight() {
+        let albums: Vec<Tile> = (0..1000)
+            .map(|n| Tile {
+                id: format!("a{n}"),
+                kind: TileKind::Album,
+                title: format!("Album {n}"),
+                subtitle: String::new(),
+                image_url: Some(format!("cover{n}")),
+            })
+            .collect();
+        let data = LibraryData {
+            albums,
+            ..LibraryData::default()
+        };
+        let urls = data.shelf_image_urls(Shelf::Albums, Scroll::default(), 1000.0, None);
+        assert!(!urls.is_empty());
+        assert!(urls.len() < 200, "{} images", urls.len());
+        assert_eq!(urls[0], "cover0");
+    }
 
     #[test]
     fn an_empty_shelf_says_what_would_be_there() {

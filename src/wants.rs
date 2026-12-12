@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use crate::layout::{self, Panel};
+use crate::layout::Panel;
 use crate::{App, Message, together};
 
 /// The timers, keys and connections the app needs now.
@@ -100,14 +100,7 @@ impl App {
         }
         let lyrics_shown = match self.page {
             Some(page) => page.tab == crate::now_playing::Tab::Lyrics,
-            None => {
-                let columns = layout::visible_columns(
-                    self.window.width,
-                    self.show_sidebar,
-                    self.panel.is_some(),
-                );
-                self.panel == Some(Panel::Lyrics) && columns.panel
-            }
+            None => self.panel == Some(Panel::Lyrics) && self.columns().panel,
         };
         self.video.on || (lyrics_shown && !self.words.lyrics.synced().is_empty())
     }
