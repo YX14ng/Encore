@@ -154,7 +154,9 @@ impl App {
             ]),
             Action::OpenInBrowser => match crate::platform::open_url(&link(&track)) {
                 Ok(()) => Effect::none(),
-                Err(error) => self.show_toast(error.to_string()),
+                Err(error) => self.show_toast(
+                    t!("song_menu.browser_failed", error = error.to_string()).into_owned(),
+                ),
             },
         }
     }

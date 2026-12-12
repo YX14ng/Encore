@@ -81,10 +81,11 @@ struct RawAsset {
 pub fn parse(json: &str) -> Result<Release, String> {
     let raw: RawRelease = serde_json::from_str(json).map_err(|error| error.to_string())?;
     if raw.draft || raw.prerelease {
-        return Err("not a release".to_string());
+        return Err(rust_i18n::t!("update.no_release").into_owned());
     }
-    let version =
-        Version::parse(&raw.tag_name).ok_or_else(|| format!("unknown version {}", raw.tag_name))?;
+    let version = Version::parse(&raw.tag_name).ok_or_else(|| {
+        rust_i18n::t!("update.unknown_version", version = raw.tag_name).into_owned()
+    })?;
     Ok(Release {
         version,
         page: raw.html_url,

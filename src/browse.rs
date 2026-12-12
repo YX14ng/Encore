@@ -84,7 +84,7 @@ async fn request(q: &RustyPipeQuery, body: Value) -> Result<Value, String> {
         .raw(ClientType::DesktopMusic, "browse", &body)
         .await
         .map_err(|error| error.to_string())?;
-    serde_json::from_str(&answer).map_err(|error| format!("YouTube's answer is not JSON: {error}"))
+    serde_json::from_str(&answer).map_err(|_| rust_i18n::t!("browse.bad_answer").into_owned())
 }
 
 /// The cards in an answer, in order, and the token of the next page, if there is one.

@@ -191,7 +191,8 @@ async fn run_installer(file: &Path, kind: Kind) -> Result<Outcome, String> {
         _ => {
             let error = String::from_utf8_lossy(&output.stderr);
             let last = error.lines().rev().find(|line| !line.trim().is_empty());
-            Err(last.unwrap_or("failed").trim().to_string())
+            let fallback = t!("update.install_failed");
+            Err(last.unwrap_or(&fallback).trim().to_string())
         }
     }
 }
