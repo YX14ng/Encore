@@ -222,6 +222,7 @@ impl App {
             }
             Message::Downloads(event) => return self.downloads_event(event),
             Message::LyricsLoaded(id, lyrics) => self.lyrics_loaded(&id, lyrics),
+            Message::RetryLyrics => return self.retry_lyrics(),
             Message::TranslationLoaded(translation) => self.translation_loaded(translation),
             Message::MediaKey(key) => return self.media_key(key),
             Message::Escape => {

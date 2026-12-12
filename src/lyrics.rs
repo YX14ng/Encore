@@ -41,6 +41,8 @@ pub enum Lyrics {
     Instrumental,
     /// Nothing was found.
     Missing,
+    /// YouTube could not be asked (no connection, say): asking again may find them.
+    Failed,
 }
 
 impl Lyrics {
@@ -49,7 +51,11 @@ impl Lyrics {
         match self {
             Lyrics::Synced(lines) => Some(lines.iter().map(|line| line.text.as_str()).collect()),
             Lyrics::Plain(lines) => Some(lines.iter().map(String::as_str).collect()),
-            Lyrics::Idle | Lyrics::Loading | Lyrics::Instrumental | Lyrics::Missing => None,
+            Lyrics::Idle
+            | Lyrics::Loading
+            | Lyrics::Instrumental
+            | Lyrics::Missing
+            | Lyrics::Failed => None,
         }
     }
 
@@ -219,6 +225,12 @@ pub fn view<'a>(
         Lyrics::Loading => placeholder(t!("lyrics.looking")),
         Lyrics::Instrumental => placeholder(t!("lyrics.instrumental")),
         Lyrics::Missing | Lyrics::Synced(_) => placeholder(t!("lyrics.missing")),
+        Lyrics::Failed => container(crate::failed::view(
+            t!("lyrics.failed"),
+            Some(Message::RetryLyrics),
+        ))
+        .padding([48, 26])
+        .into(),
     };
 
     let fade_into = style.fade.then(theme::lyrics_bg);

@@ -388,6 +388,8 @@ enum Message {
     Renewal(renewal::Event),
     Downloads(offline::Event),
     LyricsLoaded(String, Lyrics),
+    /// The lyrics could not be asked for: asks again for those of the song playing.
+    RetryLyrics,
     TranslationLoaded(lyrics_translation::Translation),
     ToggleImmersive,
     /// Escape: closes what `App::wants` says it closes now.

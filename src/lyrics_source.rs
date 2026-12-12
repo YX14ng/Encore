@@ -20,7 +20,8 @@ const BROWSE_URL: &str = "https://music.youtube.com/youtubei/v1/browse?prettyPri
 const APP_CLIENT: &str = "ANDROID_MUSIC";
 const APP_VERSION: &str = "7.21.50";
 
-/// Finds lyrics for `track`. Never fails: the worst case is `Lyrics::Missing`.
+/// Finds lyrics for `track`. Never fails: the worst cases are `Lyrics::Missing` (the song has
+/// none) and `Lyrics::Failed` (YouTube could not be asked).
 pub async fn fetch(track: SearchTrack, rp: Option<RustyPipe>) -> Lyrics {
     let cached = cache_path(&track.id);
     if let Some(lyrics) = std::fs::read_to_string(&cached)
@@ -30,15 +31,14 @@ pub async fn fetch(track: SearchTrack, rp: Option<RustyPipe>) -> Lyrics {
         return lyrics;
     }
 
-    let found = match rp {
+    let (lyrics, sure) = match rp {
         Some(rp) => look_up(&rp, &track.id).await,
-        None => None,
+        None => (Lyrics::Failed, false),
     };
-    let (lyrics, sure) = found.unwrap_or((Lyrics::Missing, false));
 
-    // Missing lyrics are not cached: a request may have failed, and a later try may find them.
-    // Nor are plain lyrics shown because asking for the synced ones failed.
-    if lyrics != Lyrics::Missing
+    // Missing and failed lyrics are not cached: a later try may find them. Nor are plain
+    // lyrics shown because asking for the synced ones failed.
+    if !matches!(lyrics, Lyrics::Missing | Lyrics::Failed)
         && sure
         && let Some(dir) = cached.parent()
         && std::fs::create_dir_all(dir).is_ok()
@@ -63,21 +63,31 @@ fn cache_path(video_id: &str) -> PathBuf {
 /// The song's synced lyrics, else its plain ones. A song without a Lyrics tab has none.
 #[cfg(test)]
 pub(crate) async fn from_youtube(rp: &RustyPipe, video_id: &str) -> Option<Lyrics> {
-    look_up(rp, video_id).await.map(|(lyrics, _)| lyrics)
+    match look_up(rp, video_id).await {
+        (Lyrics::Missing | Lyrics::Failed, _) => None,
+        (lyrics, _) => Some(lyrics),
+    }
 }
 
 /// [`from_youtube`], and whether the answer is sure: plain lyrics found because the synced
 /// ones could not be asked for may turn synced on a later try.
-async fn look_up(rp: &RustyPipe, video_id: &str) -> Option<(Lyrics, bool)> {
+async fn look_up(rp: &RustyPipe, video_id: &str) -> (Lyrics, bool) {
     let q = rp.query();
-    let lyrics_id = q.music_details(video_id).await.ok()?.lyrics_id?;
+    let Ok(details) = q.music_details(video_id).await else {
+        return (Lyrics::Failed, false);
+    };
+    let Some(lyrics_id) = details.lyrics_id else {
+        return (Lyrics::Missing, true);
+    };
     let synced = synced(&lyrics_id).await;
     if let Some(Some(lines)) = synced {
-        return Some((Lyrics::Synced(lines), true));
+        return (Lyrics::Synced(lines), true);
     }
-    let lyrics = q.music_lyrics(lyrics_id).await.ok()?;
+    let Ok(lyrics) = q.music_lyrics(lyrics_id).await else {
+        return (Lyrics::Failed, false);
+    };
     let plain = Lyrics::Plain(lyrics.body.lines().map(str::to_string).collect());
-    Some((plain, synced.is_some()))
+    (plain, synced.is_some())
 }
 
 /// The synced lines behind `lyrics_id` (an "MPLYt…" id), as the phone app gets them: `None`

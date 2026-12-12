@@ -184,10 +184,7 @@ impl App {
         let video = self.find_video();
         let id = track.id.clone();
         let translation = self.fetch_translation(&id);
-        let lyrics = Effect::perform(
-            lyrics_source::fetch(track, self.online.client()),
-            move |lyrics| Message::LyricsLoaded(id.clone(), lyrics),
-        );
+        let lyrics = self.fetch_lyrics(track);
         Effect::batch([
             looks,
             lyrics,
@@ -280,6 +277,27 @@ impl App {
         }
         self.playback.elapsed = seconds as u32;
         self.follow_lyrics();
+    }
+
+    /// Asks for the lyrics of `track`.
+    fn fetch_lyrics(&self, track: SearchTrack) -> Effect {
+        let id = track.id.clone();
+        Effect::perform(
+            lyrics_source::fetch(track, self.online.client()),
+            move |lyrics| Message::LyricsLoaded(id.clone(), lyrics),
+        )
+    }
+
+    /// Asks again for the lyrics of the song playing, which could not be asked for.
+    pub(super) fn retry_lyrics(&mut self) -> Effect {
+        let Some(track) = self.online.playing_track().cloned() else {
+            return Effect::none();
+        };
+        if self.words.lyrics != Lyrics::Failed {
+            return Effect::none();
+        }
+        self.words.lyrics = Lyrics::Loading;
+        self.fetch_lyrics(track)
     }
 
     /// Plays the next song of the queue, if there is one (after the last one only with repeat).
@@ -460,6 +478,21 @@ mod tests {
         let liked = song("ccccccccccc");
         assert!(matches!(app.show_rating(&liked), Skip::No));
         assert!(matches!(app.show_rating(&first), Skip::Next(_)));
+    }
+
+    #[test]
+    fn lyrics_that_failed_to_load_are_asked_for_again() {
+        let mut app = App::starting();
+        assert_eq!(app.retry_lyrics().units(), 0, "nothing plays");
+        let _ = app.online.play_queue(vec![song("aaaaaaaaaaa")], 0);
+        app.online.start_at(0);
+
+        app.words.lyrics = Lyrics::Missing;
+        assert_eq!(app.retry_lyrics().units(), 0, "the song has none");
+
+        app.words.lyrics = Lyrics::Failed;
+        assert_eq!(app.retry_lyrics().units(), 1);
+        assert_eq!(app.words.lyrics, Lyrics::Loading);
     }
 
     #[test]
