@@ -1,7 +1,7 @@
 # Maintainer: YX14ng <173115510+YX14ng@users.noreply.github.com>
 pkgname=encore-ytm
 _name=Encore
-pkgver=1.0.4
+pkgver=1.0.5
 pkgrel=1
 pkgdesc='Desktop player for YouTube Music, with synced lyrics'
 arch=('x86_64')
@@ -16,7 +16,7 @@ conflicts=('encore')
 # debug package would only hold symbols the binary no longer has.
 options=('!lto' '!debug')
 source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('364db2628a0b5491793bb6b0416ac80021cd9b6f90dc3e39549fca390d5c6dfd')
+sha256sums=('8fbdc68af849c0a7f2bf5d0ddc68a3cc2de11c7275ca9fcf529b51b2710ed569')
 
 prepare() {
   cd "$_name-$pkgver"
