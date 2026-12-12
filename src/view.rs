@@ -332,20 +332,14 @@ impl App {
     /// The banner over the center column once the session expired, with a button to sign in
     /// again.
     fn session_banner(&self) -> Option<Element<'_, Message>> {
-        use iced::widget::{button, row, text};
+        use iced::widget::{row, text};
         if !self.session_expired {
             return None;
         }
-        let again = button(text(rust_i18n::t!("session.sign_in_again")).size(13))
-            .on_press(Message::Account(crate::account::Event::OpenWindow))
-            .padding([6, 14])
-            .style(|_, status| {
-                let mut style = theme::flat_button(status, false);
-                style.background = Some(theme::accent().into());
-                style.text_color = theme::text_primary();
-                style.border = iced::border::rounded(16);
-                style
-            });
+        let again = crate::buttons::accent(
+            rust_i18n::t!("session.sign_in_again"),
+            Message::Account(crate::account::Event::OpenWindow),
+        );
         let banner = row![
             text(rust_i18n::t!("session.expired_banner"))
                 .size(13)

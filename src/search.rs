@@ -208,19 +208,7 @@ fn top_card<'a>(top: &'a TopResult, shared: Shared<'a>) -> Element<'a, Message> 
         ),
     };
 
-    let play = button(
-        text(t!("search.play"))
-            .size(14)
-            .color(theme::text_primary()),
-    )
-    .on_press(Message::PlayTop)
-    .padding([8, 22])
-    .style(|_, status| {
-        let mut style = theme::flat_button(status, false);
-        style.background = Some(theme::accent().into());
-        style.border = border::rounded(18);
-        style
-    });
+    let play = crate::buttons::accent(t!("search.play"), Message::PlayTop);
 
     let details = column![
         text(title).size(26).font(theme::BOLD),
