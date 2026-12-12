@@ -68,6 +68,21 @@ impl LibraryData {
     }
 
     /// The songs of a library screen that is a list of songs.
+    /// Whether library screen `shelf` has nothing to show. Radio & mixes and the downloads say
+    /// so in their own words.
+    pub fn shelf_is_empty(&self, shelf: Shelf) -> bool {
+        match shelf {
+            Shelf::History | Shelf::Songs | Shelf::Liked => self
+                .shelf_tracks(shelf)
+                .is_none_or(<[SearchTrack]>::is_empty),
+            Shelf::Albums => self.albums.is_empty(),
+            Shelf::Artists => self.library_artists.is_empty() && self.artists.is_empty(),
+            Shelf::Subscriptions => self.artists.is_empty(),
+            Shelf::Podcasts => self.podcasts.is_empty(),
+            Shelf::Mixes | Shelf::Downloads => false,
+        }
+    }
+
     pub fn shelf_tracks(&self, shelf: Shelf) -> Option<&[SearchTrack]> {
         match shelf {
             Shelf::History => Some(&self.history),
@@ -432,6 +447,9 @@ pub fn shelf_view<'a>(
     let body: Element<'a, Message> = match account {
         // Downloads work signed in or not, and without a connection.
         _ if shelf == Shelf::Downloads => search::offline_grid(downloads, shared),
+        Account::SignedIn(data) if data.shelf_is_empty(shelf) => {
+            theme::note(empty_shelf(shelf)).into()
+        }
         Account::SignedIn(data) => match shelf {
             Shelf::History | Shelf::Songs | Shelf::Liked => {
                 let tracks = data.shelf_tracks(shelf).unwrap_or_default();
@@ -607,6 +625,21 @@ fn other_sign_ins<'a>(
         )
 }
 
+/// What an empty library screen says: what would be there.
+fn empty_shelf(shelf: Shelf) -> std::borrow::Cow<'static, str> {
+    match shelf {
+        Shelf::History => t!("library.empty_history"),
+        Shelf::Songs => t!("library.empty_songs"),
+        Shelf::Liked => t!("library.empty_liked"),
+        Shelf::Albums => t!("library.empty_albums"),
+        Shelf::Artists => t!("library.empty_artists"),
+        Shelf::Subscriptions => t!("library.empty_subscriptions"),
+        Shelf::Podcasts => t!("library.empty_podcasts"),
+        Shelf::Mixes => t!("library.no_mixes"),
+        Shelf::Downloads => t!("search.nothing_downloaded"),
+    }
+}
+
 /// "Radio & mixes": the mixes YouTube Music makes for the user, then radios from the history.
 fn mixes<'a>(data: &'a LibraryData, shared: Shared<'a>) -> Element<'a, Message> {
     let mut sections = column![].spacing(28);
@@ -628,6 +661,21 @@ fn mixes<'a>(data: &'a LibraryData, shared: Shared<'a>) -> Element<'a, Message> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_shelf_says_what_would_be_there() {
+        let mut data = LibraryData::default();
+        for shelf in [Shelf::History, Shelf::Liked, Shelf::Albums, Shelf::Artists] {
+            assert!(data.shelf_is_empty(shelf));
+            assert!(
+                !empty_shelf(shelf).contains("search"),
+                "not search's wording"
+            );
+        }
+        assert!(!data.shelf_is_empty(Shelf::Mixes), "it says so itself");
+        data.liked.push(song("a", "x"));
+        assert!(!data.shelf_is_empty(Shelf::Liked));
+    }
 
     fn song(id: &str, artist: &str) -> SearchTrack {
         SearchTrack {
