@@ -84,7 +84,9 @@ playlists opened lately show at once as they were left while a fresh copy loads.
 
 Lyrics come from YouTube Music alone (`src/lyrics_source.rs`): the synced lyrics its phone app
 shows, which follow the song line by line, or the plain lyrics of its Lyrics tab when a song has
-no synced ones. There are no translations.
+no synced ones. With the "Translated lyrics" plugin, each line also shows in the language of the
+interface, small under it, as YouTube Music translates it (with Google Translate); songs already
+in that language have no translation (`src/lyrics_translation.rs`).
 
 Synced lyrics can be scrolled by hand (they slide back to the line being sung four seconds
 later), and clicking a line jumps to where it starts.
@@ -181,8 +183,27 @@ Encore 0.9 writes them (`tests/saved-0.9/`) and fails if a value would be lost.
 
 ## Requirements
 
-Runtime requirements: `mpv` (libmpv) and `yt-dlp` installed on the system; `ffmpeg` for skipping
-silence, the visualizer and music videos (without it songs play whole, with no bars or video).
+Runtime requirements: `mpv` (libmpv), `yt-dlp` and `deno` (yt-dlp runs YouTube's player code
+with it) installed on the system; on Linux, WebKitGTK 4.1, GTK 3 and libsoup 3 for the sign-in
+window; `ffmpeg` for skipping silence, the visualizer and music videos (without it songs play
+whole, with no bars or video). The Windows installer and the Flatpak bring all of them.
+
+## Keyboard and mouse
+
+| Keys | What they do |
+| --- | --- |
+| Space | Play or pause |
+| ← / → | Go 5 seconds back or ahead |
+| Ctrl+← / Ctrl+→ | Previous or next song |
+| ↑ / ↓ | Volume up or down (in the search box: go through the suggestions) |
+| M | Mute or unmute |
+| F11 | Full screen view |
+| Ctrl+F or / | Search |
+| Tab / Shift+Tab | Next or previous text field |
+| Alt+← / Alt+→, the mouse's side buttons | Back and forward through the screens |
+| Escape | Close a menu, a dialog or the search suggestions, leave the full screen view, or close the now playing page |
+
+Back first closes what Escape would close. Keys typed into a text field stay there.
 
 ## Last.fm
 
