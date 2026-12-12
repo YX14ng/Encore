@@ -18,6 +18,7 @@ mod asking;
 mod changes;
 mod event;
 mod folder;
+mod gone;
 
 pub use changes::Changes;
 pub use event::Event;
@@ -103,13 +104,19 @@ pub struct Offline {
     asking: Option<String>,
     /// The YouTube Music client, whose session downloads the songs only Premium members get.
     session: Option<rustypipe::client::RustyPipe>,
+    /// The songs YouTube no longer serves (see `gone`).
+    gone: HashSet<String>,
 }
 
 impl Offline {
     /// Reads the index of downloaded collections and the unfinished downloads. A missing or
     /// broken file means none.
     pub fn load() -> Self {
-        let collections: Vec<Collection> = read_json(&index_path()).unwrap_or_default();
+        let gone = gone::load();
+        let mut collections: Vec<Collection> = read_json(&index_path()).unwrap_or_default();
+        for collection in &mut collections {
+            collection.tracks.retain(|track| !gone.contains(&track.id));
+        }
         let mut pending: Vec<String> = read_json(&pending_path()).unwrap_or_default();
         pending.retain(|id| collections.iter().any(|collection| &collection.id == id));
         let missing = collections
@@ -133,6 +140,7 @@ impl Offline {
             image_index: HashSet::new(),
             asking: None,
             session: None,
+            gone,
         };
         offline.index_images();
         offline
@@ -216,8 +224,9 @@ impl Offline {
     }
 
     /// Queues every song of `collection`, and starts if nothing else is downloading.
-    pub fn start(&mut self, collection: Collection) -> Effect {
+    pub fn start(&mut self, mut collection: Collection) -> Effect {
         self.preparing.remove(&collection.id);
+        self.without_gone(&mut collection.tracks);
         let id = collection.id.clone();
         if self.job.as_ref().is_some_and(|job| job.id == id) || self.waiting.contains(&id) {
             return Effect::none();
@@ -260,8 +269,13 @@ impl Offline {
             return self.download_next();
         }
         if let Err(error) = &result {
-            job.failed += 1;
             crate::playback_log::note(format!("offline download of {song} failed: {error}"));
+            if gone::is_gone(error) {
+                self.drop_gone(collection, song);
+                self.save_all();
+                return self.download_next();
+            }
+            job.failed += 1;
         }
         job.next += 1;
         self.download_next()
@@ -307,6 +321,11 @@ impl Offline {
                 .and_then(|collection| collection.tracks.get(job.next))
                 .map(|track| track.id.clone());
             if let Some(song) = song {
+                // Found gone by another download: it leaves this one too.
+                if self.is_gone(&song) {
+                    self.drop_gone(&collection, &song);
+                    continue;
+                }
                 if let Some(job) = &mut self.job {
                     job.in_flight = Some(song.clone());
                 }
@@ -354,7 +373,9 @@ impl Offline {
         if cfg!(test) {
             return;
         }
-        let saved = save(&self.collections).and_then(|()| save_pending(&self.pending()));
+        let saved = save(&self.collections)
+            .and_then(|()| save_pending(&self.pending()))
+            .and_then(|()| self.save_gone());
         if let Err(error) = saved {
             self.error = Some(t!("offline.save_failed", error = error).into_owned());
         }

@@ -65,6 +65,7 @@ pub(super) fn offline_with(collections: Vec<Collection>) -> Offline {
         image_index: HashSet::new(),
         asking: None,
         session: None,
+        gone: HashSet::new(),
     };
     offline.index_images();
     offline

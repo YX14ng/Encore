@@ -46,7 +46,9 @@ impl Offline {
 
     /// The whole song list of playlist `id`, as YouTube Music has it now: remembered if it
     /// differs from the downloaded one, so the playlist can be updated.
-    pub fn checked(&mut self, id: &str, fresh: Vec<SearchTrack>) {
+    pub fn checked(&mut self, id: &str, mut fresh: Vec<SearchTrack>) {
+        // A song YouTube no longer serves is not a song to add.
+        self.without_gone(&mut fresh);
         let Some(kept) = self.get(id) else {
             return;
         };
