@@ -158,6 +158,7 @@ pub const APP_ID: &str = "io.github.yx14ng.Encore";
 fn main_window() -> iced::window::Settings {
     iced::window::Settings {
         size: iced::Size::new(1280.0, 800.0),
+        min_size: Some(layout::MIN_SIZE),
         icon: iced::window::icon::from_file_data(
             include_bytes!("../assets/app/hicolor/256x256/io.github.yx14ng.Encore.png"),
             None,

@@ -7,10 +7,18 @@ pub enum Panel {
     Queue,
 }
 
+/// The narrowest the center column gets: what the compact player bar needs for all of its
+/// buttons. It is also the narrowest the window gets.
+pub const CENTER_MIN_WIDTH: f32 = 600.0;
+/// The lowest the window gets: the top bar, the compact player bar and some of the screen.
+pub const MIN_HEIGHT: f32 = 520.0;
+/// Below this window width the sidebar is hidden, so the center column keeps its room.
+pub const SIDEBAR_MIN_WIDTH: f32 = crate::sidebar::WIDTH + CENTER_MIN_WIDTH;
 /// Below this window width the right panel (lyrics or queue) is hidden.
-pub const LYRICS_MIN_WIDTH: f32 = 1100.0;
-/// Below this window width the sidebar is hidden too.
-pub const SIDEBAR_MIN_WIDTH: f32 = 720.0;
+pub const LYRICS_MIN_WIDTH: f32 = SIDEBAR_MIN_WIDTH + crate::lyrics::WIDTH;
+
+/// The smallest the window can be made, but for the mini player.
+pub const MIN_SIZE: iced::Size = iced::Size::new(CENTER_MIN_WIDTH, MIN_HEIGHT);
 
 /// The side panels that end up on screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,12 +78,32 @@ mod tests {
 
     #[test]
     fn a_medium_window_hides_the_right_panel() {
-        assert_eq!(visible_columns(1099.0, true, true), columns(true, false));
+        assert_eq!(
+            visible_columns(LYRICS_MIN_WIDTH - 1.0, true, true),
+            columns(true, false)
+        );
     }
 
     #[test]
     fn a_narrow_window_hides_both_panels() {
-        assert_eq!(visible_columns(719.0, true, true), columns(false, false));
+        assert_eq!(
+            visible_columns(SIDEBAR_MIN_WIDTH - 1.0, true, true),
+            columns(false, false)
+        );
+    }
+
+    #[test]
+    fn the_center_column_never_gets_narrower_than_the_player_bar_needs() {
+        for width in (CENTER_MIN_WIDTH as u32)..2000 {
+            let width = width as f32;
+            for (sidebar, panel) in [(true, true), (true, false), (false, true), (false, false)] {
+                let columns = visible_columns(width, sidebar, panel);
+                assert!(
+                    center_width(width, columns) >= CENTER_MIN_WIDTH,
+                    "{width} wide, sidebar {sidebar}, panel {panel}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -50,6 +50,8 @@ fn window_task(op: WindowOp) -> Task<Message> {
             .and_then(|id| window::size(id).map(|size| Message::MiniEntered(size.into()))),
         WindowOp::Shrink(size) => window::latest().and_then(move |id| {
             Task::batch([
+                // The mini player is smaller than the window may otherwise be.
+                window::set_min_size(id, None),
                 window::resize(id, size.into()),
                 window::set_level(id, window::Level::AlwaysOnTop),
             ])
@@ -58,6 +60,7 @@ fn window_task(op: WindowOp) -> Task<Message> {
             Task::batch([
                 window::set_level(id, window::Level::Normal),
                 window::resize(id, size.into()),
+                window::set_min_size(id, Some(crate::layout::MIN_SIZE)),
             ])
         }),
         WindowOp::Quit => iced::exit(),

@@ -20,6 +20,9 @@ const SLIDE: Duration = Duration::from_millis(220);
 const SLIDE_FROM: f32 = 160.0;
 /// The width of the tabs beside the video.
 const TABS_WIDTH: f32 = 420.0;
+/// Below this window width the page shows one column: the tabs, or the video when it plays.
+/// The cover stays in the player bar under the page.
+const TWO_COLUMNS_MIN_WIDTH: f32 = 900.0;
 /// The largest the cover is drawn when there is no video.
 const COVER_MAX: f32 = 560.0;
 
@@ -131,25 +134,21 @@ impl App {
             iced::widget::tooltip::Position::Bottom,
         );
 
-        let stage = column![
-            row![
-                collapse,
-                space::horizontal(),
-                switch(self.video.on),
-                space::horizontal()
-            ]
-            .push(Space::new().width(38))
-            .align_y(Center),
-            self.media(),
+        let header = row![
+            collapse,
+            space::horizontal(),
+            switch(self.video.on),
+            space::horizontal()
         ]
-        .spacing(12)
-        .width(Fill)
-        .height(Fill);
-
-        let tabs = column![tab_bar(page.tab), self.tab_content(page.tab)]
-            .spacing(8)
-            .width(TABS_WIDTH)
-            .height(Fill);
+        .push(Space::new().width(38))
+        .align_y(Center);
+        let narrow = self.window.width < TWO_COLUMNS_MIN_WIDTH;
+        let tabs = |width: iced::Length| {
+            column![tab_bar(page.tab), self.tab_content(page.tab)]
+                .spacing(8)
+                .width(width)
+                .height(Fill)
+        };
 
         // Eased: fast at first, settling into place.
         let progress = (self
@@ -160,9 +159,24 @@ impl App {
             / SLIDE.as_secs_f32())
         .min(1.0);
         let offset = SLIDE_FROM * (1.0 - progress).powi(3);
-        let content = row![stage, tabs]
-            .spacing(32)
-            .padding(iced::Padding::from([20, 28]).top(16.0 + offset));
+        let padding = iced::Padding::from([20, 28]).top(16.0 + offset);
+        let content: Element<'_, Message> = if narrow {
+            let below: Element<'_, Message> = if self.video.on {
+                self.media()
+            } else {
+                tabs(Fill).into()
+            };
+            column![header, below].spacing(12).padding(padding).into()
+        } else {
+            let stage = column![header, self.media()]
+                .spacing(12)
+                .width(Fill)
+                .height(Fill);
+            row![stage, tabs(TABS_WIDTH.into())]
+                .spacing(32)
+                .padding(padding)
+                .into()
+        };
 
         stack![self.page_background(), content].into()
     }
