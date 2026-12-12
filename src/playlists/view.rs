@@ -62,18 +62,13 @@ pub fn dialog<'a>(
 
 /// The note at the bottom of the window.
 pub fn toast(message: &str) -> Element<'_, Message> {
-    let note = container(text(message).size(13).color(Color::WHITE))
+    container(text(message).size(13).color(Color::WHITE))
         .padding([10, 18])
+        .max_width(560)
         .style(|_| {
             container::background(Color::from_rgba(0.08, 0.08, 0.09, 0.94))
                 .border(border::rounded(20))
-        });
-    container(note)
-        .width(Fill)
-        .height(Fill)
-        .align_x(Center)
-        .align_bottom(Fill)
-        .padding(iced::Padding::default().bottom(112))
+        })
         .into()
 }
 

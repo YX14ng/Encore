@@ -15,6 +15,18 @@ use crate::{
 /// How tall the visualizer's bars get in the immersive view.
 const VISUALIZER_HEIGHT: f32 = 90.0;
 
+/// How far the toast keeps from the edge it shows at.
+const TOAST_MARGIN: f32 = 16.0;
+
+/// Where the toast shows over a view.
+#[derive(Clone, Copy)]
+enum ToastAt {
+    /// At the bottom of the screen above the player bar, clear of the bar however tall it is.
+    Bottom,
+    /// At the top: the full screen and mini player views have their controls at the bottom.
+    Top,
+}
+
 impl App {
     /// Who is signed in, if the library knows.
     pub(crate) fn profile(&self) -> Option<&profile::Profile> {
@@ -62,21 +74,25 @@ impl App {
     /// The whole window: sidebar, center column and lyrics, or the immersive view.
     pub(crate) fn view(&self) -> Element<'_, Message> {
         if self.window.mini.is_some() {
-            return mini_player::view(
+            let mini = mini_player::view(
                 &self.now_playing,
                 &self.playback,
                 self.player_controls(),
                 self.looks.backdrop.as_ref(),
             );
+            return self.with_toast(mini, ToastAt::Top);
         }
 
         if self.immersive {
-            return self.immersive_view();
+            return self.with_toast(self.immersive_view(), ToastAt::Top);
         }
 
         let columns =
             layout::visible_columns(self.window.width, self.show_sidebar, self.panel.is_some());
-        let content = self.screen_view(layout::center_width(self.window.width, columns));
+        let content = self.with_toast(
+            self.screen_view(layout::center_width(self.window.width, columns)),
+            ToastAt::Bottom,
+        );
 
         let center = container(column![
             top_bar::view(
@@ -97,7 +113,11 @@ impl App {
 
         let main: Element<'_, Message> = if let Some(page) = self.page {
             // The page takes the window above the player bar.
-            column![self.page_view(page), self.player_bar()].into()
+            column![
+                self.with_toast(self.page_view(page), ToastAt::Bottom),
+                self.player_bar()
+            ]
+            .into()
         } else {
             row![]
                 .push(columns.sidebar.then(|| self.sidebar_view()))
@@ -118,11 +138,6 @@ impl App {
         };
 
         stack![main]
-            .push(
-                self.toast
-                    .as_ref()
-                    .map(|(_, message)| playlists::toast(message)),
-            )
             .push(self.dialog.as_ref().map(|dialog| {
                 playlists::dialog(dialog, self.own_playlists(), self.online.shared_view())
             }))
@@ -130,6 +145,23 @@ impl App {
                 crate::song_menu::view(menu, iced::Size::new(self.window.width, self.window.height))
             }))
             .into()
+    }
+
+    /// `base` with the toast over it, if there is one. `base` is always the stack's first
+    /// layer, so a toast coming and going keeps the scroll and focus of what is under it.
+    fn with_toast<'a>(&'a self, base: Element<'a, Message>, at: ToastAt) -> Element<'a, Message> {
+        let toast = self.toast.as_ref().map(|(_, message)| {
+            let place = container(playlists::toast(message))
+                .width(Fill)
+                .height(Fill)
+                .align_x(iced::Center)
+                .padding(TOAST_MARGIN);
+            match at {
+                ToastAt::Bottom => place.align_bottom(Fill),
+                ToastAt::Top => place.align_top(Fill),
+            }
+        });
+        stack![base].push(toast).into()
     }
 
     /// The full screen view: the cover or the video, the lyrics and the player.
