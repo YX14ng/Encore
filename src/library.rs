@@ -667,10 +667,7 @@ mod tests {
         let mut data = LibraryData::default();
         for shelf in [Shelf::History, Shelf::Liked, Shelf::Albums, Shelf::Artists] {
             assert!(data.shelf_is_empty(shelf));
-            assert!(
-                !empty_shelf(shelf).contains("search"),
-                "not search's wording"
-            );
+            assert_ne!(empty_shelf(shelf), t!("search.nothing_found"));
         }
         assert!(!data.shelf_is_empty(Shelf::Mixes), "it says so itself");
         data.liked.push(song("a", "x"));
