@@ -151,7 +151,7 @@ fn loaded<'a>(
 }
 
 /// The largest title size at which `title` takes at most two lines of `width`.
-fn title_size(title: &str, width: f32) -> f32 {
+pub(crate) fn title_size(title: &str, width: f32) -> f32 {
     // In ems: Inter's bold letters average a little over half their size, CJK ones a whole.
     let ems: f32 = title
         .chars()
