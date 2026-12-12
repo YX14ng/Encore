@@ -61,6 +61,10 @@ pub struct WindowState {
     pub now: std::time::Instant,
     /// In the mini player: the window and the size it had before.
     pub mini: Option<crate::geometry::Size>,
+    /// Whether the window has the keyboard's focus.
+    pub focused: bool,
+    /// Whether the window is minimized, as far as the desktop says (Wayland does not).
+    pub minimized: bool,
 }
 
 #[cfg(test)]

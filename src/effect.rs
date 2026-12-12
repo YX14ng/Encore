@@ -59,6 +59,8 @@ pub enum WindowOp {
     Restore(Size),
     /// Closes Encore (to restart into a new version).
     Quit,
+    /// Asks whether the window is minimized, answered with `Message::Minimized`.
+    AskMinimized,
     /// Brings the window in front of the others, as far as the desktop lets a window do so by
     /// itself; where it does not, the window asks for attention.
     Raise,

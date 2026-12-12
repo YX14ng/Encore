@@ -315,6 +315,10 @@ enum Message {
     Visualizer(visualizer::Event),
     Next,
     WindowResized(geometry::Size),
+    /// The window got (`true`) or lost the keyboard's focus.
+    WindowFocused(bool),
+    /// Whether the window is minimized, if the desktop says.
+    Minimized(Option<bool>),
     SearchChanged(String),
     SuggestionsLoaded(u64, Result<Vec<String>, String>),
     PickSuggestion(String),
@@ -542,6 +546,8 @@ impl App {
                 started: now,
                 now,
                 mini: None,
+                focused: true,
+                minimized: false,
             },
             words: update::lyric_scroll::Words {
                 lyrics: Lyrics::Idle,

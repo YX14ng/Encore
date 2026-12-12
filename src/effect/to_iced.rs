@@ -76,6 +76,9 @@ fn window_task(op: WindowOp) -> Task<Message> {
             ])
         }),
         WindowOp::Quit => iced::exit(),
+        WindowOp::AskMinimized => {
+            window::latest().and_then(|id| window::is_minimized(id).map(Message::Minimized))
+        }
         WindowOp::Raise => window::latest().and_then(|id| {
             Task::batch([
                 window::minimize(id, false),

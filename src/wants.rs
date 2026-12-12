@@ -56,8 +56,8 @@ impl App {
         };
         let frames = (self.playback.is_playing
             || sliding
-            || (self.immersive && self.visualizer.is_showing()))
-        .then_some(rate);
+            || (self.immersive && self.visualizer.is_showing() && !self.window.minimized))
+            .then_some(rate);
         // Escape closes a song's menu, else a playlist dialog, else the search suggestions,
         // else leaves the immersive view, else closes the now playing page.
         let escape = if self.song_menu.is_some() {
@@ -84,7 +84,15 @@ impl App {
     /// Whether something moves with the song between its seconds: synced lyrics or the video
     /// on screen, the immersive view (its slow zoom, the visualizer), or a crossfade.
     fn follows_the_song(&self) -> bool {
-        if self.online.is_fading() || self.immersive {
+        // A crossfade is sound: it goes on in a minimized window.
+        if self.online.is_fading() {
+            return true;
+        }
+        // Nothing on screen moves in a minimized window.
+        if self.window.minimized {
+            return false;
+        }
+        if self.immersive {
             return true;
         }
         if self.window.mini.is_some() {
@@ -178,6 +186,25 @@ mod tests {
         let mut app = App::new();
         app.immersive = true;
         assert!(matches!(app.wants().escape, Some(Message::ExitImmersive)));
+    }
+
+    #[test]
+    fn a_minimized_window_only_looks_at_the_song_a_few_times_a_second() {
+        let mut app = App::new();
+        app.playback.is_playing = true;
+        app.immersive = true;
+        assert_eq!(app.wants().frames, Some(FrameRate::Song));
+
+        let _ = app.update(Message::WindowFocused(false));
+        let _ = app.update(Message::Minimized(Some(true)));
+        assert_eq!(app.wants().frames, Some(FrameRate::Quarter));
+
+        let _ = app.update(Message::WindowFocused(true));
+        assert_eq!(app.wants().frames, Some(FrameRate::Song));
+
+        // Wayland does not say: the window counts as shown.
+        let _ = app.update(Message::Minimized(None));
+        assert_eq!(app.wants().frames, Some(FrameRate::Song));
     }
 
     #[test]

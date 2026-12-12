@@ -44,6 +44,7 @@ impl App {
         };
         Subscription::batch([
             window::resize_events().map(|(_id, size)| Message::WindowResized(size.into())),
+            iced::event::listen_with(focus_events),
             escape,
             iced::keyboard::listen().filter_map(crate::shortcuts::from_key),
             iced::event::listen_with(crate::shortcuts::from_mouse),
@@ -53,5 +54,18 @@ impl App {
             frames,
             tick,
         ])
+    }
+}
+
+/// The window getting or losing the keyboard's focus.
+fn focus_events(
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: window::Id,
+) -> Option<Message> {
+    match event {
+        iced::Event::Window(window::Event::Focused) => Some(Message::WindowFocused(true)),
+        iced::Event::Window(window::Event::Unfocused) => Some(Message::WindowFocused(false)),
+        _ => None,
     }
 }

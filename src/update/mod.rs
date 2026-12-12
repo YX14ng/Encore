@@ -14,7 +14,7 @@ mod signing;
 mod sound;
 mod ticks;
 
-use crate::effect::Effect;
+use crate::effect::{Effect, WindowOp};
 use rust_i18n::t;
 
 use crate::library::Account;
@@ -76,7 +76,22 @@ impl App {
             // Nothing to play or pause before a song is picked.
             Message::TogglePlay if !self.has_song() => {}
             Message::TogglePlay => return self.toggle_play(),
-            Message::Tick(now) => return self.tick(now),
+            Message::Tick(now) => {
+                // A window minimized without losing the focus first is caught here, once a
+                // second, as is one shown again without getting it.
+                let ask = (!self.window.focused).then_some(Effect::Window(WindowOp::AskMinimized));
+                return Effect::batch([self.tick(now)].into_iter().chain(ask));
+            }
+            Message::WindowFocused(focused) => {
+                self.window.focused = focused;
+                if focused {
+                    self.window.minimized = false;
+                } else {
+                    return Effect::Window(WindowOp::AskMinimized);
+                }
+            }
+            // Wayland never says: the window is taken as shown.
+            Message::Minimized(minimized) => self.window.minimized = minimized.unwrap_or(false),
             Message::Frame(now) => return self.frame(now),
             Message::ToggleSidebar => self.show_sidebar = !self.show_sidebar,
             Message::TogglePanel(panel) => return self.toggle_panel(panel),
