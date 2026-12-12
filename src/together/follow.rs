@@ -59,7 +59,9 @@ impl App {
             }
             Event::CopyInvite => {
                 if let Some((invite, _)) = together.hosted_invite() {
-                    return Effect::CopyText(invite.encode());
+                    let copied = Effect::CopyText(invite.encode());
+                    let said = self.show_toast(t!("together.invite_copied").into_owned());
+                    return Effect::batch([copied, said]);
                 }
             }
             Event::Host(event) => self.host_event(event),
