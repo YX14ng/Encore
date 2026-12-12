@@ -4,7 +4,7 @@
 //! or its title, open it on YouTube Music. Each choice shows only where it applies; a song in
 //! the queue also offers what the playlist or download it came from allows.
 
-use iced::widget::{Column, button, column, container, mouse_area, opaque, rule, space, text};
+use iced::widget::{Column, button, column, container, mouse_area, opaque, rule, space};
 use iced::{Element, Fill, Padding, Point, Size, border};
 use rust_i18n::t;
 
@@ -14,11 +14,15 @@ use crate::{Message, theme};
 
 mod act;
 
-/// How wide the menu is.
-const WIDTH: f32 = 250.0;
-/// How tall each choice is, and each line between groups.
+/// How wide the menu is: room for the longest choice in any language (Russian's "copy title
+/// and artist").
+const WIDTH: f32 = 290.0;
+/// How tall the song's title is at the top, each choice, and each line between groups.
+const TITLE_HEIGHT: f32 = 24.0;
 const ITEM_HEIGHT: f32 = 34.0;
 const RULE_HEIGHT: f32 = 9.0;
+/// The card's padding, on every side.
+const PADDING: f32 = 8.0;
 
 /// Where the song was right-clicked.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -170,12 +174,20 @@ impl Menu {
     }
 }
 
+/// How tall the menu is with `groups` of choices.
+fn menu_height(groups: &[Vec<(Action, String)>]) -> f32 {
+    let items: usize = groups.iter().map(Vec::len).sum();
+    TITLE_HEIGHT
+        + items as f32 * ITEM_HEIGHT
+        + groups.len().saturating_sub(1) as f32 * RULE_HEIGHT
+        + 2.0 * PADDING
+}
+
 /// The open menu over everything, at the pointer and kept inside the window. Clicking
 /// anywhere else closes it.
 pub fn view(menu: &Menu, window: Size) -> Element<'_, Message> {
     let groups = menu.actions();
-    let items: usize = groups.iter().map(Vec::len).sum();
-    let height = items as f32 * ITEM_HEIGHT + (groups.len() - 1) as f32 * RULE_HEIGHT + 16.0;
+    let height = menu_height(&groups);
     let x = if menu.at.x + WIDTH > window.width {
         (menu.at.x - WIDTH).max(0.0)
     } else {
@@ -188,9 +200,13 @@ pub fn view(menu: &Menu, window: Size) -> Element<'_, Message> {
     };
 
     let mut list = Column::new().push(
-        crate::ellipsis::line(&menu.track.title)
-            .size(12)
-            .color(theme::text_secondary()),
+        container(
+            crate::ellipsis::line(&menu.track.title)
+                .size(12)
+                .color(theme::text_secondary()),
+        )
+        .height(TITLE_HEIGHT)
+        .padding([0, 10]),
     );
     for (number, group) in groups.into_iter().enumerate() {
         if number > 0 {
@@ -198,7 +214,8 @@ pub fn view(menu: &Menu, window: Size) -> Element<'_, Message> {
         }
         for (action, label) in group {
             list = list.push(
-                button(text(label).size(14))
+                // A choice too long for the menu ends in "…" rather than taking two lines.
+                button(crate::ellipsis::line(label).size(14))
                     .on_press(Message::SongMenu(Event::Pick(action)))
                     .width(Fill)
                     .height(ITEM_HEIGHT)
@@ -208,7 +225,7 @@ pub fn view(menu: &Menu, window: Size) -> Element<'_, Message> {
         }
     }
     let card = container(list.width(WIDTH).clip(true))
-        .padding(8)
+        .padding(PADDING)
         .style(|_| {
             theme::panel(theme::hero()).border(border::rounded(10).color(theme::line()).width(1))
         });
@@ -230,6 +247,15 @@ pub fn view(menu: &Menu, window: Size) -> Element<'_, Message> {
 mod tests {
     use super::*;
     use crate::App;
+
+    #[test]
+    fn the_menu_height_counts_the_title_line() {
+        let groups = vec![vec![(Action::PlayNext, String::new())]];
+        assert_eq!(
+            menu_height(&groups),
+            TITLE_HEIGHT + ITEM_HEIGHT + 2.0 * PADDING
+        );
+    }
 
     fn song(album: &str) -> SearchTrack {
         SearchTrack {
