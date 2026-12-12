@@ -62,6 +62,9 @@ pub struct Online {
     opened_from: Option<Tile>,
     /// Counts searches, so the answer to one typed before the last is dropped.
     searches: u64,
+    /// What the results on screen were searched for: the search box may say something else
+    /// by now.
+    searched: String,
     /// The images downloaded, ready to draw. Their files stay in the disk cache, where
     /// `image_bytes` reads them for the few uses that need the bytes.
     images: HashMap<String, crate::picture::Picture>,
@@ -136,6 +139,7 @@ impl Online {
             opening: None,
             opened_from: None,
             searches: 0,
+            searched: String::new(),
             images: HashMap::new(),
             requested_images: HashSet::new(),
             failed_images: HashMap::new(),
@@ -215,6 +219,22 @@ impl Online {
         }
     }
 
+    /// The number of the latest request for suggestions, for tests to answer it.
+    #[cfg(test)]
+    pub fn suggestion_request(&self) -> u64 {
+        self.suggestions.request()
+    }
+
+    /// Whether suggestions show under the search box.
+    pub fn has_suggestions(&self) -> bool {
+        !self.suggestions.terms().is_empty()
+    }
+
+    /// Takes the suggestions away: the user went elsewhere, or pressed Escape.
+    pub fn dismiss_suggestions(&mut self) {
+        self.suggestions.clear();
+    }
+
     /// Runs a search for the current query.
     pub fn search(&mut self) -> Effect {
         self.suggestions.clear();
@@ -229,6 +249,7 @@ impl Online {
         self.status = Status::Loading;
         self.filter = Filter::All;
         self.page = SearchPage::default();
+        self.searched = query.clone();
         self.searches += 1;
         let search = self.searches;
         Effect::perform(youtube::search_all(client, query), move |result| {
@@ -590,7 +611,7 @@ impl Online {
     /// What the results screen draws.
     pub fn results(&self) -> Results<'_> {
         Results {
-            query: self.query.trim(),
+            query: &self.searched,
             status: &self.status,
             page: &self.page,
             filter: self.filter,

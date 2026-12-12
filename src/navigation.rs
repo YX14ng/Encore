@@ -37,6 +37,8 @@ impl App {
         }
         self.screen = screen;
         self.follow_in_sidebar();
+        // Going somewhere else is leaving the search box.
+        self.online.dismiss_suggestions();
     }
 
     /// Back: the screen shown before, or Home; the screen left is kept for Forward.
@@ -92,6 +94,7 @@ impl App {
     fn show_place(&mut self, (screen, collection): Place) -> Effect {
         self.screen = screen;
         self.follow_in_sidebar();
+        self.online.dismiss_suggestions();
         match collection {
             Some(Shown::Loaded(collection, offset)) => {
                 let shown = self.online.show_collection_in_place(collection);

@@ -109,6 +109,7 @@ impl App {
                 self.go_to(Screen::Search);
                 return self.online.search();
             }
+            Message::DismissSuggestions => self.online.dismiss_suggestions(),
             Message::Search => {
                 self.go_to(Screen::Search);
                 return self.online.search();

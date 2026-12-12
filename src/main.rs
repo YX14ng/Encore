@@ -394,6 +394,8 @@ enum Message {
     ToggleImmersive,
     /// Escape: closes what `App::wants` says it closes now.
     Escape,
+    /// Takes away the suggestions under the search box.
+    DismissSuggestions,
     ExitImmersive,
     MediaKey(media_keys::MediaKey),
     LastFm(scrobbler::Event),

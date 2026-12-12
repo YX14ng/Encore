@@ -58,12 +58,14 @@ impl App {
             || sliding
             || (self.immersive && self.visualizer.is_showing()))
         .then_some(rate);
-        // Escape closes a song's menu, else a playlist dialog, else leaves the immersive view,
-        // else closes the now playing page.
+        // Escape closes a song's menu, else a playlist dialog, else the search suggestions,
+        // else leaves the immersive view, else closes the now playing page.
         let escape = if self.song_menu.is_some() {
             Some(Message::SongMenu(crate::song_menu::Event::Close))
         } else if self.dialog.is_some() {
             Some(Message::Playlist(crate::playlists::Event::Close))
+        } else if self.online.has_suggestions() {
+            Some(Message::DismissSuggestions)
         } else if self.immersive {
             Some(Message::ExitImmersive)
         } else if self.page.is_some() {
@@ -125,6 +127,36 @@ mod tests {
         let wants = app.wants();
         assert!(wants.tick);
         assert!(wants.frames.is_some());
+    }
+
+    #[test]
+    fn suggestions_go_away_with_escape_or_on_leaving_and_the_heading_keeps_the_search() {
+        use crate::Screen;
+
+        let mut app = App::new();
+        let suggest = |app: &mut App| {
+            let _ = app.online.query_changed("ad".to_string());
+            let request = app.online.suggestion_request();
+            app.online
+                .suggestions_loaded(request, Ok(vec!["ado".to_string()]));
+            assert!(app.online.has_suggestions());
+        };
+
+        suggest(&mut app);
+        let _ = app.update(Message::Escape);
+        assert!(!app.online.has_suggestions());
+
+        suggest(&mut app);
+        app.go_to(Screen::Explore);
+        assert!(
+            !app.online.has_suggestions(),
+            "left with the box still open"
+        );
+
+        app.online.query = "ado".to_string();
+        let _ = app.update(Message::Search);
+        app.online.query = "adele, still being typed".to_string();
+        assert_eq!(app.online.results().query, "ado");
     }
 
     #[test]

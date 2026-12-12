@@ -39,6 +39,12 @@ impl Suggestions {
         }
     }
 
+    /// The latest request's number.
+    #[cfg(test)]
+    pub fn request(&self) -> u64 {
+        self.request
+    }
+
     pub fn terms(&self) -> &[String] {
         &self.terms
     }
