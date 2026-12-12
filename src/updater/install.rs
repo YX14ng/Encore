@@ -12,12 +12,17 @@ use super::github::{Asset, Release, Version};
 
 /// How Encore was installed, which decides how it updates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// Windows never finds a Linux package manager, so it never makes the three Linux kinds; they stay
+// in the type so the asset names and the install commands are written once for every system.
 pub enum Kind {
     /// The Arch package (`pacman`).
+    #[cfg_attr(windows, allow(dead_code))]
     Arch,
     /// The `.deb` (Linux Mint, Ubuntu).
+    #[cfg_attr(windows, allow(dead_code))]
     Deb,
     /// The `.rpm` (Fedora).
+    #[cfg_attr(windows, allow(dead_code))]
     Rpm,
     /// Windows, with the installer.
     WindowsSetup,

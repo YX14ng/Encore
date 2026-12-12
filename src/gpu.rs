@@ -5,6 +5,7 @@
 //! machine) all backends stay, so OpenGL still works there.
 
 /// The variable wgpu (and through it iced) reads its backends from.
+#[cfg(target_os = "linux")]
 const BACKEND_VARIABLE: &str = "WGPU_BACKEND";
 
 /// Limits the window to Vulkan when a GPU speaks it, unless the backend was chosen already.
