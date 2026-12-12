@@ -4,6 +4,7 @@
 //! and YouTube refuses to stream its audio URLs straight into mpv, so every song is downloaded
 //! with yt-dlp first and then played from the cache.
 
+use rustypipe::client::RustyPipe;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -271,8 +272,10 @@ pub fn is_cached(id: &str, source: &Source) -> bool {
         || find_cached(&cache_dir().join(source.quality().cache_folder()), id).is_some()
 }
 
-/// Keeps a song offline: copies it from the cache if it is there, else downloads it.
-pub async fn keep_offline(id: String) -> Result<PathBuf, String> {
+/// Keeps a song offline: copies it from the cache if it is there, else downloads it. A whole
+/// playlist is downloaded this way, so the session goes only to the songs YouTube keeps for
+/// Music Premium, which nothing else gets: `session` is asked for its cookie then.
+pub async fn keep_offline(id: String, session: Option<RustyPipe>) -> Result<PathBuf, String> {
     let offline = offline_dir();
     if let Some(path) = find_cached(&offline, &id) {
         return Ok(path);
@@ -297,7 +300,21 @@ pub async fn keep_offline(id: String) -> Result<PathBuf, String> {
             .map_err(|error| error.to_string())?;
         return Ok(target);
     }
-    audio_into(id, offline, Quality::Normal, None).await
+    match audio_into(id.clone(), offline.clone(), Quality::Normal, None).await {
+        Err(error) if needs_premium(&error) => {
+            let cookie = session.and_then(|client| client.user_auth_cookie_header());
+            match cookie {
+                Some(cookie) => audio_into(id, offline, Quality::Normal, Some(&cookie)).await,
+                None => Err(error),
+            }
+        }
+        result => result,
+    }
+}
+
+/// Whether yt-dlp's `error` says the song is for Music Premium members only.
+fn needs_premium(error: &str) -> bool {
+    error.contains("Music Premium")
 }
 
 /// Downloads the audio of `id` into `dir` unless it is already there.
@@ -364,6 +381,16 @@ pub async fn bytes(url: String) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_song_for_premium_members_is_told_by_yt_dlp_s_error() {
+        assert!(needs_premium(
+            "ERROR: [youtube] owtCcAis7DE: This video is only available to Music Premium members"
+        ));
+        assert!(!needs_premium(
+            "ERROR: [youtube] UGtx2euQNKA: Video unavailable. This video is not available"
+        ));
+    }
 
     #[test]
     fn the_same_song_downloads_one_at_a_time() {
@@ -531,7 +558,7 @@ mod tests {
             .to_string();
         let already_offline = find_cached(&offline_dir(), &id).is_some();
 
-        let path = keep_offline(id.clone()).await.expect("keep offline");
+        let path = keep_offline(id.clone(), None).await.expect("keep offline");
         assert!(path.starts_with(offline_dir()));
         assert_eq!(
             audio(id, Source::default()).await.expect("audio"),

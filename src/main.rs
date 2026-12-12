@@ -448,6 +448,7 @@ impl App {
         let mut app = Self::new();
         app.apply_appearance();
         app.online.seed_images(app.offline.saved_images());
+        app.offline.set_session(app.online.client());
         // Show the library saved by the last session at once; it reloads in the background.
         let cached_images = match library::load_cache() {
             Some(cached) => {

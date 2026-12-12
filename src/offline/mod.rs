@@ -101,6 +101,8 @@ pub struct Offline {
     image_index: HashSet<String>,
     /// The finished download whose button asks whether to remove it.
     asking: Option<String>,
+    /// The YouTube Music client, whose session downloads the songs only Premium members get.
+    session: Option<rustypipe::client::RustyPipe>,
 }
 
 impl Offline {
@@ -130,6 +132,7 @@ impl Offline {
             missing,
             image_index: HashSet::new(),
             asking: None,
+            session: None,
         };
         offline.index_images();
         offline
@@ -256,8 +259,9 @@ impl Offline {
             self.forget_late_file(song, &result);
             return self.download_next();
         }
-        if result.is_err() {
+        if let Err(error) = &result {
             job.failed += 1;
+            crate::playback_log::note(format!("offline download of {song} failed: {error}"));
         }
         job.next += 1;
         self.download_next()
@@ -282,6 +286,11 @@ impl Offline {
             .any(|collection| collection.tracks.iter().any(|track| track.id == song))
     }
 
+    /// Lets the downloads use `client`'s session for the songs only Premium members get.
+    pub fn set_session(&mut self, client: Option<rustypipe::client::RustyPipe>) {
+        self.session = client;
+    }
+
     /// Starts the next song of the download in progress, unless one is downloading already:
     /// songs download one at a time.
     fn download_next(&mut self) -> Effect {
@@ -301,9 +310,11 @@ impl Offline {
                 if let Some(job) = &mut self.job {
                     job.in_flight = Some(song.clone());
                 }
-                return Effect::perform(download::keep_offline(song.clone()), move |result| {
-                    Message::Downloads(Event::TrackDone(collection, song, result))
-                });
+                let session = self.session.clone();
+                return Effect::perform(
+                    download::keep_offline(song.clone(), session),
+                    move |result| Message::Downloads(Event::TrackDone(collection, song, result)),
+                );
             }
             // Every song was tried: the next collection in line, if any.
             self.finish_job();
@@ -608,6 +619,7 @@ pub(super) mod tests {
             missing: HashMap::new(),
             image_index: HashSet::new(),
             asking: None,
+            session: None,
         };
         offline.index_images();
         offline
