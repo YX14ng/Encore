@@ -392,13 +392,15 @@ fn entries(list: &[Entry], selected: NavItem) -> Column<'static, Message> {
 
 fn nav_button<'a>(
     glyph: Element<'a, Message>,
-    label: impl text::IntoFragment<'a>,
+    label: impl Into<std::borrow::Cow<'a, str>>,
     item: NavItem,
     selected: NavItem,
 ) -> Element<'a, Message> {
     let is_selected = item == selected;
+    // A long playlist name ends in "…" instead of taking a second line.
+    let label = crate::ellipsis::line(label).size(14).width(Fill);
 
-    button(row![glyph, text(label).size(14)].spacing(11))
+    button(row![glyph, label].spacing(11).align_y(iced::Center))
         .on_press(Message::Select(item))
         .width(Fill)
         .padding([7, 10])
